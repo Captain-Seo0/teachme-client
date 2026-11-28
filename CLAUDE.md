@@ -35,6 +35,13 @@ React Native + Expo(expo-router, TypeScript) 클라이언트. 백엔드는 Supab
 - `src/types/` — 서버 스키마를 옮긴 타입(`profile.ts`: Profile/StudyConcern/AiStudent, `school.ts`). 스키마는 teachme-server `docs/db-schema.md`를 따른다.
 - import alias: `@/*` → `src/*`
 
+## 홈·탭
+- 홈 화면(`src/features/home/screens/HomeScreen.tsx`)은 Figma "홈 → 수업 시작"의 홈 화면(16:798)이다. `app/(tabs)/index.tsx`는 이 화면을 re-export만 한다. profile은 `useAuth()`의 값만 쓰고 다시 조회하지 않으며, `matched_student`에 맞는 일러스트를 `ILLUSTRATIONS.students`에서 가져온다.
+- 칠판(`ExamBoard`)은 시험 일정 기능이 없어 빈 상태("시험 일정을 등록해 주세요")만 보여준다. 메뉴·알림·칠판은 `home/comingSoon.ts`의 "준비 중이에요" 알림만 띄운다(다른 팀원이 화면 제작 예정).
+- 교실 바닥 이미지는 에셋이 없어 `illustration.woodLight` 단색으로 대체했다. 에셋이 오면 `HomeScreen`의 `floor` 뷰를 교체한다.
+- 하단 알약 탭바는 `home/components/HomeTabBar.tsx`이며 `app/(tabs)/_layout.tsx`가 `tabBar`로 꽂는다(`expo-router/tabs`의 `BottomTabBarProps`). 탭 이름 `index`/`teachtok`/`my`에 맞춰 `TABS`를 늘린다. 탭바는 화면 위에 떠 있으므로(absolute) 새 탭 화면은 `tabBarClearance(insets.bottom)`만큼 아래를 비워야 한다.
+- `lesson/*`은 `(tabs)` 밖에 있어 수업 화면에서는 탭바가 보이지 않는다. `teachtok`·`my`는 플레이스홀더이고, `DevSignOutButton`(__DEV__)은 `my`에 있다.
+
 ## 인증·온보딩 흐름
 - `src/features/auth/AuthProvider.tsx`가 세션과 profile 상태(`profileState`: loading/none/ready/error)를 들고 있다. profiles 행이 있으면 온보딩 완료로 본다. 온보딩 완료 후에는 `refreshProfile()`을 호출한다.
 - 라우팅은 루트 `app/_layout.tsx`의 `Redirect` 한 곳에서만 결정한다 (`app/index.tsx`는 만들지 않는다).
