@@ -1,9 +1,9 @@
 import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { showComingSoon } from '@/features/home/comingSoon';
 import { colors, fontFamily, layout, radius } from '@/theme';
 
 import { AVATAR_IMAGES } from '../constants';
@@ -27,6 +27,7 @@ const SIDE_STACK_CENTER = 373 / 690;
 
 /** One feed card: video, gradients, side buttons, author row and progress line. */
 export function FeedItemView({ item, height, active }: Props) {
+  const router = useRouter();
   const [liked, setLiked] = useState(item.viewer.liked);
   const [saved, setSaved] = useState(item.viewer.saved);
   const [likeCount, setLikeCount] = useState(item.like_count);
@@ -98,7 +99,11 @@ export function FeedItemView({ item, height, active }: Props) {
       </View>
 
       <View pointerEvents="box-none" style={styles.authorWrap}>
-        <Pressable style={styles.authorRow} onPress={showComingSoon} accessibilityRole="button">
+        <Pressable
+          style={styles.authorRow}
+          onPress={() => router.push(`/profile/${item.author.id}`)}
+          accessibilityRole="button"
+        >
           <Image source={avatar} style={styles.avatar} />
           <View style={styles.authorBody}>
             <View style={styles.names}>
