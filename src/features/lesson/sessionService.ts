@@ -100,6 +100,16 @@ export async function sendTurn(lessonId: string, chunk: SpeechChunk): Promise<{ 
   }
 }
 
+/** The AI student speaks first: once at the start, or after the user has been quiet (`sessions/nudge`). */
+export async function requestNudge(lessonId: string, reason: 'opening' | 'silence'): Promise<SessionEvent> {
+  try {
+    const res = await callFunction<{ event: SessionEvent }>('sessions/nudge', { lesson_id: lessonId, reason });
+    return res.event;
+  } catch (e) {
+    throw toServiceError(e, 'AI 학생이 잠깐 멈췄어요.');
+  }
+}
+
 export async function requestHint(lessonId: string, questionId?: string): Promise<string> {
   try {
     const res = await callFunction<{ hint: string }>('sessions/hint', { lesson_id: lessonId, question_id: questionId });

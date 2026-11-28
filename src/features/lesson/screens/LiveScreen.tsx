@@ -45,10 +45,10 @@ export function LiveScreen() {
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
   const { lessonId, mic } = useLocalSearchParams<{ lessonId: string; mic?: string }>();
-  const s = useLiveSession(lessonId ?? '', session?.user.id);
-
   const [micOn, setMicOn] = useState(mic === '1');
   const [panel, setPanel] = useState<Panel>(null);
+  // The student only speaks up on silence while the user is teaching by voice (not writing a memo / reading).
+  const s = useLiveSession(lessonId ?? '', session?.user.id, micOn && (panel === null || panel === 'hint'));
   const [hint, setHint] = useState<{ text: string | null; loading: boolean }>({ text: null, loading: false });
   const [confirmEnd, setConfirmEnd] = useState(false);
 

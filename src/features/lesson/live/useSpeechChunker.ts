@@ -6,11 +6,14 @@ import type { SpeechChunk } from '../sessionService';
 // Records while the mic is on and cuts a chunk each time the user pauses after speaking.
 // Each chunk goes to `sessions/turn` (STT + AI student reaction, REQ-22).
 // Tune these on a real phone during the demo rehearsal.
-const VOICE_DB = -42; // metering (dBFS) above this = speaking
+const VOICE_DB = -45; // metering (dBFS) above this = speaking
 const SILENCE_MS = 1300; // this much quiet after speech ends a chunk
 const MIN_CHUNK_MS = 2500;
 const MAX_CHUNK_MS = 25_000; // cut even without a pause
 const POLL_MS = 150;
+/** Some devices never report metering. Then chunks are cut on a timer and always sent (the server skips silence). */
+const NO_METERING_AFTER_MS = 3000;
+const FIXED_CHUNK_MS = 8000;
 
 type Options = {
   enabled: boolean;
@@ -30,6 +33,8 @@ export function useSpeechChunker({ enabled, getElapsedSec, onChunk }: Options) {
     chunkStartedAt: 0,
     lastVoiceAt: 0,
     hadVoice: false,
+    /** null = not known yet, false = this device gives no metering. */
+    metering: null as boolean | null,
     timer: null as ReturnType<typeof setInterval> | null,
     /** Every recorder operation runs in this chain so start/cut/stop never overlap. */
     queue: Promise.resolve() as Promise<void>,
@@ -78,11 +83,25 @@ export function useSpeechChunker({ enabled, getElapsedSec, onChunk }: Options) {
           const status = recorder.getStatus();
           if (!status.isRecording) return;
           const now = Date.now();
+          const length = now - s.chunkStartedAt;
+          if (typeof status.metering === 'number' && status.metering > -160) s.metering = true;
+          else if (s.metering === null && length > NO_METERING_AFTER_MS) s.metering = false;
+
+          if (s.metering === false) {
+            // No volume information: send fixed-length chunks.
+            if (length > FIXED_CHUNK_MS) {
+              s.cutting = true;
+              run(() => cut(true, true)).finally(() => {
+                s.cutting = false;
+              });
+            }
+            return;
+          }
+
           if ((status.metering ?? -160) > VOICE_DB) {
             s.hadVoice = true;
             s.lastVoiceAt = now;
           }
-          const length = now - s.chunkStartedAt;
           const paused = s.hadVoice && length > MIN_CHUNK_MS && now - s.lastVoiceAt > SILENCE_MS;
           if (paused || length > MAX_CHUNK_MS) {
             s.cutting = true;
@@ -105,7 +124,7 @@ export function useSpeechChunker({ enabled, getElapsedSec, onChunk }: Options) {
         s.running = false;
         if (s.timer) clearInterval(s.timer);
         s.timer = null;
-        await cut(s.hadVoice, false);
+        await cut(s.hadVoice || s.metering === false, false);
         await setAudioModeAsync({ allowsRecording: false });
       }),
     [run, cut],
