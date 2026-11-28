@@ -17,8 +17,8 @@ import { showComingSoon } from '../comingSoon';
 const HEADER_TOP_GAP = spacing[8];
 const ICON_SIZE = 30;
 const BOARD_TOP_GAP = 36;
-const STUDENT = { size: 149, top: 100 };
-const BODY = { width: 157, height: 155, top: 231 };
+// Full-body illustration: head top at 100, 157 x 286 (head 149 + body 155, overlapping).
+const STUDENT = { width: 157, height: 286, top: 100 };
 const DESK = { width: 257, height: 140, top: 288 };
 const STAGE_HEIGHT = DESK.top + DESK.height;
 const FLOOR_TOP = 344;
@@ -66,10 +66,9 @@ export default function HomeScreen() {
           <View style={styles.board}>
             <ExamBoard />
           </View>
-          <View style={styles.body} />
           {student ? (
             <Image
-              source={ILLUSTRATIONS.students[student]}
+              source={ILLUSTRATIONS.studentsFull[student]}
               style={styles.student}
               resizeMode="contain"
               accessibilityLabel="AI 학생"
@@ -100,15 +99,7 @@ const styles = StyleSheet.create({
   icon: { width: ICON_SIZE, height: ICON_SIZE, alignItems: 'center', justifyContent: 'center' },
   stage: { height: STAGE_HEIGHT, alignItems: 'center' },
   board: { position: 'absolute', top: 0, left: layout.screenMargin, right: layout.screenMargin },
-  body: {
-    position: 'absolute',
-    top: BODY.top,
-    width: BODY.width,
-    height: BODY.height,
-    borderRadius: 57,
-    backgroundColor: colors.illustration.skin,
-  },
-  student: { position: 'absolute', top: STUDENT.top, width: STUDENT.size, height: STUDENT.size },
+  student: { position: 'absolute', top: STUDENT.top, width: STUDENT.width, height: STUDENT.height },
   desk: {
     position: 'absolute',
     top: DESK.top,
