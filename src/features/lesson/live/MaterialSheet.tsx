@@ -1,67 +1,64 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
-import { colors, radius, spacing, typography } from '@/theme';
-import type { MaterialChunk } from '@/types/lesson';
+import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
-import { fetchMaterialChunks, type LessonForSession } from '../sessionService';
+import { getMaterialUrl, type SessionMaterial } from '../sessionService';
 
 import { PdfIcon, XIcon } from './LiveIcons';
+import { pdfViewerHtml } from './pdfViewerHtml';
 
-// Figma "수업 진행중 - 수업 자료 (PDF)" (REQ-32): the uploaded material as page cards with a
-// page counter. It shows the processed text (material_chunks), so it appears once the
-// `materials` job is done. Closing returns to the lesson; the clock keeps running.
+// Figma "수업 진행중 - 수업 자료 (PDF)" (REQ-32): the uploaded file itself — PDF pages (pdf.js in a
+// WebView) or the photo — with a page counter. Several materials get a chip row.
+// Closing returns to the lesson; the clock keeps running.
 
 type Props = {
-  lessonId: string;
-  materials: LessonForSession['materials'];
+  materials: SessionMaterial[];
   top: number;
   bottom: number;
   onClose: () => void;
 };
 
-type Page = { key: string; materialId: string; page: number; text: string };
-
-export function MaterialSheet({ lessonId, materials, top, bottom, onClose }: Props) {
-  const [chunks, setChunks] = useState<MaterialChunk[] | null>(null);
+export function MaterialSheet({ materials, top, bottom, onClose }: Props) {
+  const [index, setIndex] = useState(0);
+  const material = materials[index];
+  const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const [current, setCurrent] = useState(1);
-  const [offsets, setOffsets] = useState<number[]>([]);
+  const [pages, setPages] = useState<{ current: number; total: number } | null>(null);
 
   useEffect(() => {
+    if (!material) return;
     let alive = true;
-    fetchMaterialChunks(lessonId)
-      .then((c) => alive && setChunks(c))
+    setUrl(null);
+    setFailed(false);
+    setPages(null);
+    getMaterialUrl(material.file_path)
+      .then((u) => alive && setUrl(u))
       .catch(() => alive && setFailed(true));
     return () => {
       alive = false;
     };
-  }, [lessonId]);
+  }, [material]);
 
-  const pages = useMemo<Page[]>(() => {
-    const byPage = new Map<string, Page>();
-    for (const m of materials) {
-      for (const c of (chunks ?? []).filter((x) => x.material_id === m.id)) {
-        const key = `${m.id}:${c.page}`;
-        const prev = byPage.get(key);
-        if (prev) prev.text += `\n${c.content}`;
-        else byPage.set(key, { key, materialId: m.id, page: c.page, text: c.content });
-      }
+  const html = useMemo(
+    () =>
+      url && material?.mime_type === 'application/pdf'
+        ? pdfViewerHtml(url, { bg: colors.bg.default, page: colors.bg.surface, text: colors.text.secondary })
+        : null,
+    [url, material?.mime_type],
+  );
+
+  function onMessage(e: WebViewMessageEvent) {
+    try {
+      const m = JSON.parse(e.nativeEvent.data) as { type: string; total?: number; page?: number };
+      if (m.type === 'pages' && m.total) setPages({ current: 1, total: m.total });
+      if (m.type === 'page' && m.page) setPages((p) => (p ? { ...p, current: m.page! } : p));
+      if (m.type === 'error') setFailed(true);
+    } catch {
+      // ignore malformed messages
     }
-    return [...byPage.values()];
-  }, [chunks, materials]);
-
-  const first = materials[0];
-  const processing = materials.some((m) => m.processing_status === 'pending' || m.processing_status === 'processing');
-
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const y = e.nativeEvent.contentOffset.y + 40;
-    let p = 1;
-    offsets.forEach((o, i) => {
-      if (y >= o) p = i + 1;
-    });
-    setCurrent(p);
-  };
+  }
 
   return (
     <View style={[styles.sheet, { top, bottom }]}>
@@ -69,57 +66,72 @@ export function MaterialSheet({ lessonId, materials, top, bottom, onClose }: Pro
         <PdfIcon />
         <View style={{ flex: 1 }}>
           <Text style={styles.fileName} numberOfLines={1}>
-            {first?.file_name ?? '수업 자료'}
-            {materials.length > 1 ? ` 외 ${materials.length - 1}개` : ''}
+            {material?.file_name ?? '수업 자료'}
           </Text>
-          <Text style={styles.sub}>수업 전 업로드한 자료{pages.length ? ` · ${pages.length}쪽` : ''}</Text>
+          <Text style={styles.sub}>수업 전 업로드한 자료{pages ? ` · ${pages.total}쪽` : ''}</Text>
         </View>
         <Pressable onPress={onClose} hitSlop={10} style={styles.close} accessibilityRole="button" accessibilityLabel="교재 닫기">
           <XIcon size={16} />
         </Pressable>
       </View>
 
-      {chunks === null && !failed ? (
-        <ActivityIndicator style={styles.center} color={colors.green[500]} />
-      ) : pages.length === 0 ? (
-        <View style={styles.center}>
-          <Text style={styles.empty}>
-            {failed
-              ? '자료를 불러오지 못했어요.'
-              : processing
-                ? '자료를 읽는 중이에요.\n잠시 후 다시 열어 주세요.'
-                : '보여줄 수 있는 자료가 없어요.'}
-          </Text>
-        </View>
-      ) : (
-        <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} onScroll={onScroll} scrollEventThrottle={32}>
-          {pages.map((p, i) => (
-            <View
-              key={p.key}
-              style={styles.page}
-              onLayout={(e) => {
-                const y = e.nativeEvent.layout.y;
-                setOffsets((prev) => {
-                  const next = [...prev];
-                  next[i] = y;
-                  return next;
-                });
-              }}
+      {materials.length > 1 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips} contentContainerStyle={styles.chipsContent}>
+          {materials.map((m, i) => (
+            <Pressable
+              key={m.id}
+              onPress={() => setIndex(i)}
+              style={[styles.chip, i === index && styles.chipOn]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: i === index }}
             >
-              <Text style={styles.pageNo}>p.{p.page}</Text>
-              <Text style={styles.pageText}>{p.text}</Text>
-            </View>
+              <Text style={[styles.chipText, i === index && styles.chipTextOn]} numberOfLines={1}>
+                {i + 1}. {m.file_name}
+              </Text>
+            </Pressable>
           ))}
         </ScrollView>
-      )}
+      ) : null}
 
-      {pages.length > 0 ? (
+      <View style={styles.body}>
+        {!material ? (
+          <Message text="업로드한 자료가 없어요." />
+        ) : failed ? (
+          <Message text="자료를 열지 못했어요. 네트워크를 확인해 주세요." />
+        ) : !url ? (
+          <ActivityIndicator style={styles.center} color={colors.green[500]} />
+        ) : html ? (
+          <WebView
+            key={material.id}
+            source={{ html, baseUrl: 'https://localhost/' }}
+            originWhitelist={['*']}
+            onMessage={onMessage}
+            style={styles.web}
+            startInLoadingState
+            renderLoading={() => <ActivityIndicator style={styles.center} color={colors.green[500]} />}
+          />
+        ) : (
+          <ScrollView contentContainerStyle={styles.imageWrap} maximumZoomScale={4} minimumZoomScale={1}>
+            <Image source={{ uri: url }} style={styles.image} resizeMode="contain" accessibilityLabel={material.file_name} />
+          </ScrollView>
+        )}
+      </View>
+
+      {pages ? (
         <View style={styles.counter} pointerEvents="none">
           <Text style={styles.counterText}>
-            {current} / {pages.length}
+            {pages.current} / {pages.total}
           </Text>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+function Message({ text }: { text: string }) {
+  return (
+    <View style={styles.center}>
+      <Text style={styles.empty}>{text}</Text>
     </View>
   );
 }
@@ -149,13 +161,18 @@ const styles = StyleSheet.create({
   fileName: { ...typography.title1, color: colors.text.primary },
   sub: { ...typography.caption, color: colors.text.tertiary, marginTop: 2 },
   close: { width: 28, height: 28, borderRadius: radius.full, backgroundColor: colors.bg.subtle, alignItems: 'center', justifyContent: 'center' },
+  chips: { flexGrow: 0, borderBottomWidth: 1, borderColor: colors.border.default },
+  chipsContent: { paddingHorizontal: spacing[12], paddingVertical: spacing[8], gap: spacing[8] },
+  chip: { maxWidth: 200, paddingHorizontal: spacing[12], paddingVertical: 6, borderRadius: radius.full, backgroundColor: colors.bg.subtle },
+  chipOn: { backgroundColor: colors.green[100] },
+  chipText: { ...typography.caption, color: colors.text.secondary },
+  chipTextOn: { fontFamily: fontFamily.body.bold, color: colors.green[700] },
+  body: { flex: 1, backgroundColor: colors.bg.default },
+  web: { flex: 1, backgroundColor: colors.bg.default },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing[24] },
   empty: { ...typography.body1, color: colors.text.secondary, textAlign: 'center' },
-  body: { flex: 1, backgroundColor: colors.bg.default },
-  bodyContent: { padding: spacing[16], gap: spacing[16], paddingBottom: spacing[40] + spacing[16] },
-  page: { backgroundColor: colors.bg.surface, borderRadius: radius.xs, padding: spacing[20], borderWidth: 1, borderColor: colors.border.default },
-  pageNo: { ...typography.micro, color: colors.text.tertiary, marginBottom: spacing[8] },
-  pageText: { ...typography.body2, color: colors.text.primary },
+  imageWrap: { flexGrow: 1, padding: spacing[12] },
+  image: { width: '100%', aspectRatio: 3 / 4, backgroundColor: colors.bg.surface, borderRadius: radius.xs },
   counter: {
     position: 'absolute',
     bottom: spacing[12],

@@ -1,4 +1,5 @@
 import { ApiError, callFunction } from '@/lib/api';
+import { LESSON_MATERIALS_BUCKET } from '@/features/lesson/constants';
 import { supabase } from '@/lib/supabase';
 import type {
   LessonMaterial,
@@ -35,17 +36,21 @@ function toServiceError(e: unknown, fallback: string): SessionServiceError {
   return new SessionServiceError(fallback);
 }
 
+export type SessionMaterial = Pick<LessonMaterial, 'id' | 'file_name' | 'file_path' | 'mime_type' | 'processing_status'>;
+
 export type LessonForSession = {
   lesson: LessonSession;
-  materials: Pick<LessonMaterial, 'id' | 'file_name' | 'processing_status'>[];
+  materials: SessionMaterial[];
 };
+
+const MATERIAL_COLUMNS = 'id, file_name, file_path, mime_type, processing_status';
 
 export async function fetchLessonForSession(lessonId: string): Promise<LessonForSession> {
   const [lessonRes, materialsRes] = await Promise.all([
     supabase.from('lessons').select('*').eq('id', lessonId).maybeSingle(),
     supabase
       .from('lesson_materials')
-      .select('id, file_name, processing_status')
+      .select(MATERIAL_COLUMNS)
       .eq('lesson_id', lessonId)
       .order('created_at'),
   ]);
@@ -63,7 +68,25 @@ export async function startMaterialProcessing(lessonId: string): Promise<void> {
   }
 }
 
-/** Processed material text for the in-lesson viewer, in page order. */
+/** Processing state of the lesson's materials (polled by the ready screen). */
+export async function fetchMaterialStatuses(lessonId: string): Promise<SessionMaterial[]> {
+  const { data, error } = await supabase
+    .from('lesson_materials')
+    .select(MATERIAL_COLUMNS)
+    .eq('lesson_id', lessonId)
+    .order('created_at');
+  if (error) throw new SessionServiceError(NETWORK_MESSAGE, 'network');
+  return (data ?? []) as SessionMaterial[];
+}
+
+/** Short-lived link to the original file in the private `lesson-materials` bucket (in-lesson viewer). */
+export async function getMaterialUrl(filePath: string): Promise<string> {
+  const { data, error } = await supabase.storage.from(LESSON_MATERIALS_BUCKET).createSignedUrl(filePath, 60 * 60);
+  if (error || !data?.signedUrl) throw new SessionServiceError('자료를 열지 못했어요.', error?.name);
+  return data.signedUrl;
+}
+
+/** Processed material text, in page order (kept for debugging what the AI student reads). */
 export async function fetchMaterialChunks(lessonId: string): Promise<MaterialChunk[]> {
   const { data, error } = await supabase
     .from('material_chunks')

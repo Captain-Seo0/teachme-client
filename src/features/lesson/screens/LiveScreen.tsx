@@ -183,7 +183,6 @@ export function LiveScreen() {
 
       {panel === 'material' ? (
         <MaterialSheet
-          lessonId={lessonId}
           materials={s.materials}
           top={insets.top + spacing[40]}
           bottom={barBottom + TOOLBAR_HEIGHT + spacing[16]}
