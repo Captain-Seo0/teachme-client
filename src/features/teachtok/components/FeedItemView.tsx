@@ -2,26 +2,28 @@ import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { tabBarClearance } from '@/features/home/components/HomeTabBar';
 import { showComingSoon } from '@/features/home/comingSoon';
 import { AVATAR_OPTIONS } from '@/features/onboarding/constants';
-import { colors, fontFamily, layout, radius, spacing } from '@/theme';
+import { colors, fontFamily, layout, radius } from '@/theme';
 
 import type { FeedItem } from '../types';
-import { CrownIcon } from './TeachTokIcons';
+import { GradientOverlay } from './GradientOverlay';
 import { SideActions } from './SideActions';
 
 type Props = { item: FeedItem; height: number; active: boolean };
 
-const PROGRESS_BG = '#9C9C9C';
-const PROGRESS_FG = '#EF4242';
-const PILL_BG = 'rgba(255,255,255,0.2)';
+// Source: Figma TOK-01 (node 4:4105), 375 x 812. Video area is 690 high; the tab bar sits below it.
+const TRACK_BG = '#9C9C9C';
+const TRACK_FG = '#EF4242';
+const AVATAR_SIZE = 40;
+const BOTTOM_ROW_GAP = 13; // author row bottom -> progress line
+const SIDE_STACK_HEIGHT = 258;
+// Side stack center sits at 373 of the 690 high video area.
+const SIDE_STACK_CENTER = 373 / 690;
 
-/** One full-screen feed card: video, side buttons, author/caption, progress bar (Figma TOK-01). */
+/** One feed card: video, gradients, side buttons, author row and progress line. */
 export function FeedItemView({ item, height, active }: Props) {
-  const insets = useSafeAreaInsets();
   const [liked, setLiked] = useState(item.viewer.liked);
   const [saved, setSaved] = useState(item.viewer.saved);
   const [likeCount, setLikeCount] = useState(item.like_count);
@@ -39,7 +41,12 @@ export function FeedItemView({ item, height, active }: Props) {
     else player.pause();
   }, [player, shouldPlay]);
 
-  const time = useEvent(player, 'timeUpdate', { currentTime: 0, bufferedPosition: 0, currentLiveTimestamp: null, currentOffsetFromLive: null });
+  const time = useEvent(player, 'timeUpdate', {
+    currentTime: 0,
+    bufferedPosition: 0,
+    currentLiveTimestamp: null,
+    currentOffsetFromLive: null,
+  });
   const duration = player.duration > 0 ? player.duration : item.duration_sec;
   const progress = Math.min(1, Math.max(0, time.currentTime / duration));
 
@@ -59,6 +66,9 @@ export function FeedItemView({ item, height, active }: Props) {
           <Text style={styles.noVideoText}>{item.unit_name}</Text>
         </View>
       )}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim]} />
+      <GradientOverlay position="top" height={321} from="rgba(15,26,19,0.7)" to="rgba(15,26,19,0)" />
+      <GradientOverlay position="bottom" height={180} from="rgba(15,26,19,0)" to="rgba(15,26,19,0.45)" />
       <Pressable
         accessibilityLabel={paused ? '재생' : '일시정지'}
         style={StyleSheet.absoluteFill}
@@ -67,41 +77,40 @@ export function FeedItemView({ item, height, active }: Props) {
 
       <View
         pointerEvents="box-none"
-        style={[styles.overlay, { paddingBottom: tabBarClearance(insets.bottom) + spacing[16] }]}
+        style={[styles.side, { top: height * SIDE_STACK_CENTER - SIDE_STACK_HEIGHT / 2 }]}
       >
-        <View style={styles.bottomRow} pointerEvents="box-none">
-          <View style={styles.caption} pointerEvents="box-none">
-            <Pressable style={styles.authorRow} onPress={showComingSoon} accessibilityRole="button">
-              <View style={[styles.avatar, { backgroundColor: avatarColor }]} />
+        <SideActions
+          liked={liked}
+          saved={saved}
+          likeCount={likeCount}
+          commentCount={item.comment_count}
+          onLike={toggleLike}
+          onComment={showComingSoon}
+          onSave={() => setSaved((v) => !v)}
+          onShare={showComingSoon}
+        />
+      </View>
+
+      <View pointerEvents="box-none" style={styles.authorWrap}>
+        <Pressable style={styles.authorRow} onPress={showComingSoon} accessibilityRole="button">
+          <View style={[styles.avatar, { backgroundColor: avatarColor }]} />
+          <View style={styles.authorBody}>
+            <View style={styles.names}>
               <Text style={styles.nickname}>@{item.author.nickname}</Text>
-            </Pressable>
-            <Text style={styles.title} numberOfLines={2}>
-              {item.title}
-            </Text>
-            <Text style={styles.hashtags} numberOfLines={1}>
-              {item.hashtags.map((t) => `#${t}`).join(' ')}
-            </Text>
+              <Text style={styles.hashtags} numberOfLines={1}>
+                {item.hashtags.map((t) => `#${t}`).join('  ')}
+              </Text>
+            </View>
             {item.ai_generated ? (
               <View style={styles.pill}>
-                <CrownIcon />
                 <Text style={styles.pillText}>AI로 자동 생성됨</Text>
               </View>
             ) : null}
           </View>
-          <SideActions
-            liked={liked}
-            saved={saved}
-            likeCount={likeCount}
-            commentCount={item.comment_count}
-            onLike={toggleLike}
-            onComment={showComingSoon}
-            onSave={() => setSaved((v) => !v)}
-            onShare={showComingSoon}
-          />
-        </View>
+        </Pressable>
       </View>
 
-      <View style={[styles.track, { bottom: tabBarClearance(insets.bottom) - spacing[4] }]}>
+      <View style={styles.track}>
         <View style={[styles.fill, { width: `${progress * 100}%` }]} />
         <View style={[styles.knob, { left: `${progress * 100}%` }]} />
       </View>
@@ -111,28 +120,37 @@ export function FeedItemView({ item, height, active }: Props) {
 
 const styles = StyleSheet.create({
   card: { backgroundColor: '#000000', overflow: 'hidden' },
+  dim: { backgroundColor: 'rgba(15,26,19,0.12)' },
   noVideo: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green[900] },
   noVideoText: { fontFamily: fontFamily.display, fontSize: 32, color: '#FFFFFF' },
-  overlay: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', paddingHorizontal: layout.screenMargin },
-  bottomRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing[16] },
-  caption: { flex: 1, gap: spacing[8] },
-  authorRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[8] },
-  avatar: { width: 32, height: 32, borderRadius: radius.full, borderWidth: 1, borderColor: '#FFFFFF' },
-  nickname: { fontFamily: fontFamily.body.bold, fontSize: 15, lineHeight: 22, color: '#FFFFFF' },
-  title: { fontFamily: fontFamily.body.medium, fontSize: 14, lineHeight: 22, color: '#FFFFFF' },
-  hashtags: { fontFamily: fontFamily.body.medium, fontSize: 13, lineHeight: 20, color: 'rgba(255,255,255,0.8)' },
-  pill: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[4],
-    paddingHorizontal: spacing[8],
-    paddingVertical: spacing[4],
-    borderRadius: radius.full,
-    backgroundColor: PILL_BG,
+  side: { position: 'absolute', right: layout.screenMargin, height: SIDE_STACK_HEIGHT },
+  authorWrap: { position: 'absolute', left: layout.screenMargin, right: layout.screenMargin, bottom: BOTTOM_ROW_GAP },
+  authorRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: { width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: radius.full },
+  authorBody: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  names: { flexShrink: 1, gap: 4 },
+  nickname: { fontFamily: fontFamily.display, fontSize: 20, lineHeight: 20, letterSpacing: -0.4, color: '#FFFFFF' },
+  hashtags: {
+    fontFamily: fontFamily.body.medium,
+    fontSize: 12,
+    lineHeight: 19,
+    letterSpacing: -0.12,
+    color: '#FFFFFF',
   },
-  pillText: { fontFamily: fontFamily.body.bold, fontSize: 11, lineHeight: 16, color: '#FFFFFF' },
-  track: { position: 'absolute', left: 0, right: 0, height: 3, backgroundColor: PROGRESS_BG },
-  fill: { height: 3, backgroundColor: PROGRESS_FG },
-  knob: { position: 'absolute', top: -4.5, width: 12, height: 12, marginLeft: -6, borderRadius: 6, backgroundColor: PROGRESS_FG },
+  pill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+    backgroundColor: '#F5F5F5',
+  },
+  pillText: {
+    fontFamily: fontFamily.body.medium,
+    fontSize: 12,
+    lineHeight: 19,
+    letterSpacing: -0.12,
+    color: '#535353',
+  },
+  track: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, backgroundColor: TRACK_BG },
+  fill: { height: 3, backgroundColor: TRACK_FG },
+  knob: { position: 'absolute', top: -4.5, width: 12, height: 12, marginLeft: -6, borderRadius: 6, backgroundColor: TRACK_FG },
 });

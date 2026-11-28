@@ -20,7 +20,7 @@ type Props = {
 export function SideActions(p: Props) {
   return (
     <View style={styles.stack}>
-      <Action label="좋아요" count={p.likeCount} onPress={p.onLike} selected={p.liked}>
+      <Action label="좋아요" count={p.likeCount} onPress={p.onLike} selected={p.liked} iconHeight={32.64}>
         <LikeIcon filled={p.liked} />
       </Action>
       <Action label="댓글" count={p.commentCount} onPress={p.onComment}>
@@ -40,11 +40,13 @@ type ActionProps = {
   label: string;
   count?: number;
   selected?: boolean;
+  /** Icon box height from Figma: 32.64 for like, 35 for the rest. */
+  iconHeight?: number;
   onPress: () => void;
   children: React.ReactNode;
 };
 
-function Action({ label, count, selected, onPress, children }: ActionProps) {
+function Action({ label, count, selected, iconHeight = 35, onPress, children }: ActionProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -54,7 +56,7 @@ function Action({ label, count, selected, onPress, children }: ActionProps) {
       onPress={onPress}
       style={styles.action}
     >
-      <View style={styles.icon}>{children}</View>
+      <View style={[styles.icon, { height: iconHeight }]}>{children}</View>
       {count !== undefined ? <Text style={styles.count}>{formatCount(count)}</Text> : null}
     </Pressable>
   );
@@ -63,12 +65,14 @@ function Action({ label, count, selected, onPress, children }: ActionProps) {
 const styles = StyleSheet.create({
   stack: { alignItems: 'center', gap: 28 },
   action: { width: 35, alignItems: 'center' },
-  icon: { height: 35, alignItems: 'center', justifyContent: 'center' },
+  icon: { alignItems: 'center', justifyContent: 'center' },
   count: {
-    marginTop: 2,
-    fontFamily: fontFamily.body.bold,
-    fontSize: 12,
-    lineHeight: 16,
+    marginTop: 5.44,
+    fontFamily: fontFamily.display,
+    fontSize: 13.6,
+    lineHeight: 13.6,
+    letterSpacing: -0.272,
     color: '#FFFFFF',
+    textAlign: 'center',
   },
 });

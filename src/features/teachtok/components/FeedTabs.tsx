@@ -1,16 +1,17 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { fontFamily, spacing } from '@/theme';
+import { fontFamily } from '@/theme';
 
 import { FEED_TABS } from '../constants';
 import type { FeedTab } from '../types';
+import { CrownIcon } from './TeachTokIcons';
 
 type Props = { value: FeedTab; onChange: (tab: FeedTab) => void };
 
-const ACTIVE = '#FFFFFF';
-const INACTIVE = 'rgba(255,255,255,0.6)';
+const ACCENT = '#14E753';
 
-/** Top tab row over the video (Figma TOK-01). */
+// Source: Figma TOK-01 "Top Tab Bar" (node 0:251): 12px label, 12 x 5 padding, 16 gap, selected = green + underline.
+// Paperlogy Medium / SemiBold are not loaded (only Bold), so the display font is used for both.
 export function FeedTabs({ value, onChange }: Props) {
   return (
     <View style={styles.row} role="tablist">
@@ -21,11 +22,11 @@ export function FeedTabs({ value, onChange }: Props) {
             key={tab.value}
             role="tab"
             accessibilityState={{ selected }}
-            hitSlop={spacing[8]}
             onPress={() => onChange(tab.value)}
+            style={[styles.tab, selected && styles.tabSelected]}
           >
-            <Text style={[styles.label, { color: selected ? ACTIVE : INACTIVE }]}>{tab.label}</Text>
-            {selected ? <View style={styles.underline} /> : null}
+            {selected && tab.value === 'popular' ? <CrownIcon /> : null}
+            <Text style={[styles.label, { color: selected ? ACCENT : '#FFFFFF' }]}>{tab.label}</Text>
           </Pressable>
         );
       })}
@@ -34,7 +35,23 @@ export function FeedTabs({ value, onChange }: Props) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[20] },
-  label: { fontFamily: fontFamily.body.bold, fontSize: 16, lineHeight: 24 },
-  underline: { height: 2, marginTop: 2, borderRadius: 1, backgroundColor: ACTIVE },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16 },
+  tab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderBottomWidth: 1,
+    borderBottomColor: 'transparent',
+  },
+  tabSelected: { borderBottomColor: ACCENT },
+  label: {
+    fontFamily: fontFamily.display,
+    fontSize: 12,
+    lineHeight: 19,
+    letterSpacing: -0.12,
+    textAlign: 'center',
+  },
 });
