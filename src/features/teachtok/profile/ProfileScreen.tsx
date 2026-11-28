@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { showComingSoon } from '@/features/home/comingSoon';
@@ -16,6 +16,7 @@ import {
   PlusIcon,
   ShareBoxIcon,
 } from '../components/ProfileIcons';
+import { setFollowing as saveFollowing } from '../api';
 import { AVATAR_IMAGES } from '../constants';
 import { confirmBlock } from '../moderation/confirmBlock';
 import { unblockUser, useBlockedIds } from '../moderation/moderationStore';
@@ -57,12 +58,24 @@ export default function ProfileScreen() {
   const [reporting, setReporting] = useState(false);
   const isBlocked = useBlockedIds().has(profile.id);
 
+  const toggleFollow = () => {
+    const next = !following;
+    setFollowing(next);
+    saveFollowing(profile.id, next).catch((e: unknown) => {
+      setFollowing(!next);
+      Alert.alert('처리하지 못했어요', e instanceof Error ? e.message : '잠시 후 다시 시도해 주세요.');
+    });
+  };
+
   const onKebab = () => {
     if (isMe) showComingSoon();
     else setUserMenuOpen(true);
   };
   const toggleBlock = () => {
-    if (isBlocked) unblockUser(profile.id);
+    if (isBlocked)
+      unblockUser(profile.id).catch((e: unknown) =>
+        Alert.alert('차단을 해제하지 못했어요', e instanceof Error ? e.message : '잠시 후 다시 시도해 주세요.'),
+      );
     else confirmBlock(profile.id, profile.handle, () => setFollowing(false));
   };
 
@@ -149,7 +162,7 @@ export default function ProfileScreen() {
           <View style={styles.actions}>
             <Pressable
               accessibilityRole="button"
-              onPress={() => setFollowing((v) => !v)}
+              onPress={toggleFollow}
               style={[styles.actionFlex, following ? styles.outline : styles.follow]}
             >
               {following ? null : <FollowPlusIcon />}

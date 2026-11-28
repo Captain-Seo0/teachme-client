@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
-// In-memory block / report state until the server is wired up.
-// TODO(server): blocks -> insert/delete user_blocks (the server also removes follows);
-//               reports -> insert content_reports; a 23505 (duplicate) error means "already reported".
+import { fetchBlockedIds, sendReport, setBlocked } from '../api';
+
+// Block / report state. The set is the local mirror of user_blocks; changes are sent through api.ts
+// (a no-op while EXPO_PUBLIC_TEACHTOK_MOCK is on).
 export type ReportTarget = 'shortform' | 'comment' | 'user';
 
 export const REPORT_REASONS = [
@@ -29,19 +30,29 @@ export function useBlockedIds(): ReadonlySet<string> {
   return useSyncExternalStore(subscribe, () => blocked);
 }
 
-export function blockUser(userId: string) {
+/** Replaces the mirror with the server's list (called when the feed opens). */
+export async function loadBlockedIds() {
+  blocked = new Set(await fetchBlockedIds());
+  emit();
+}
+
+/** Blocks on the server first; the local set (and so the UI) only changes when that succeeds. */
+export async function blockUser(userId: string) {
+  await setBlocked(userId, true);
   blocked = new Set(blocked).add(userId);
   emit();
 }
 
-export function unblockUser(userId: string) {
+export async function unblockUser(userId: string) {
+  await setBlocked(userId, false);
   const next = new Set(blocked);
   next.delete(userId);
   blocked = next;
   emit();
 }
 
-export function submitReport(target: ReportTarget, targetId: string, _reason: string) {
+export async function submitReport(target: ReportTarget, targetId: string, reason: string) {
+  await sendReport(target, targetId, reason);
   reported.add(`${target}:${targetId}`);
 }
 

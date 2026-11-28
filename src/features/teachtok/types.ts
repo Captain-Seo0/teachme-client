@@ -1,6 +1,7 @@
 import type { AiStudent } from '@/types/profile';
 
-// Mirrors the TOK-01 feed item (GET feed). The backend is not wired yet; see mockFeed.ts.
+// Mirrors the TOK-01 feed item (GET /feed, teachme-server docs/api-spec.md), mapped in api.ts.
+// Mock data (mockFeed.ts) is used unless EXPO_PUBLIC_TEACHTOK_MOCK=false.
 export type FeedTab = 'recommended' | 'popular' | 'school' | 'following';
 
 export type FeedItem = {
@@ -12,7 +13,7 @@ export type FeedItem = {
   ai_generated: boolean;
   subject_name: string;
   unit_name: string;
-  ai_student: { key: AiStudent; name: string };
+  ai_student: { key: AiStudent; name: string } | null;
   author: { id: string; nickname: string; avatar_key: string };
   like_count: number;
   comment_count: number;

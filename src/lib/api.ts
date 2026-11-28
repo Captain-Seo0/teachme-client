@@ -24,9 +24,12 @@ type ErrorBody = { error?: { code?: string; message?: string } | string };
 export async function callFunction<TResponse, TBody = unknown>(
   name: string,
   body?: TBody,
+  /** GET requests put their query string in `name`, e.g. "feed?tab=popular". */
+  method: 'GET' | 'POST' = 'POST',
 ): Promise<TResponse> {
   const { data, error } = await supabase.functions.invoke<TResponse>(name, {
-    body: body as Record<string, unknown> | undefined,
+    method,
+    body: method === 'GET' ? undefined : (body as Record<string, unknown> | undefined),
   });
 
   if (error) {

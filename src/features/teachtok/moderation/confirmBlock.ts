@@ -13,8 +13,10 @@ export function confirmBlock(userId: string, nickname: string, onDone?: () => vo
         text: '차단',
         style: 'destructive',
         onPress: () => {
-          blockUser(userId);
-          onDone?.();
+          blockUser(userId).then(
+            () => onDone?.(),
+            (e: unknown) => Alert.alert('차단하지 못했어요', e instanceof Error ? e.message : '잠시 후 다시 시도해 주세요.'),
+          );
         },
       },
     ],

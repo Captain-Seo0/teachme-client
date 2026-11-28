@@ -2,10 +2,11 @@ import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fontFamily, layout, radius } from '@/theme';
 
+import { setLiked as setLikedRemote, setSaved as setSavedRemote } from '../api';
 import { AVATAR_IMAGES } from '../constants';
 import type { FeedItem } from '../types';
 import { avatarIndexFor } from '../utils';
@@ -60,8 +61,22 @@ export function FeedItemView({ item, height, active }: Props) {
   const avatar = AVATAR_IMAGES[avatarIndexFor(item.author.id, AVATAR_IMAGES.length)];
 
   const toggleLike = () => {
-    setLikeCount((n) => n + (liked ? -1 : 1));
-    setLiked((v) => !v);
+    const next = !liked;
+    setLikeCount((n) => n + (next ? 1 : -1));
+    setLiked(next);
+    setLikedRemote(item.id, next).catch(() => {
+      setLikeCount((n) => n + (next ? -1 : 1));
+      setLiked(!next);
+      Alert.alert('좋아요를 저장하지 못했어요', '잠시 후 다시 시도해 주세요.');
+    });
+  };
+
+  const changeSaved = (next: boolean) => {
+    setSaved(next);
+    setSavedRemote(item.id, next).catch(() => {
+      setSaved(!next);
+      Alert.alert('보관함에 저장하지 못했어요', '잠시 후 다시 시도해 주세요.');
+    });
   };
 
   return (
@@ -93,7 +108,7 @@ export function FeedItemView({ item, height, active }: Props) {
           commentCount={commentCount}
           onLike={toggleLike}
           onComment={() => setCommentsOpen(true)}
-          onSave={() => setSaved((v) => !v)}
+          onSave={() => changeSaved(!saved)}
           onShare={() => setShareOpen(true)}
         />
       </View>
@@ -131,7 +146,7 @@ export function FeedItemView({ item, height, active }: Props) {
         visible={shareOpen}
         item={item}
         onClose={() => setShareOpen(false)}
-        onSave={() => setSaved(true)}
+        onSave={() => changeSaved(true)}
       />
 
       <View style={styles.track}>

@@ -26,17 +26,21 @@ export function ReportSheet({ visible, target, targetId, author, onClose }: Prop
   if (!visible) return null;
 
   const send = (reason: string) => {
-    submitReport(target, targetId, reason);
-    onClose();
-    Alert.alert(
-      '신고가 접수됐어요',
-      '확인 후 필요한 조치를 할게요.',
-      author
-        ? [
-            { text: '확인', style: 'cancel' },
-            { text: `@${author.nickname}님 차단하기`, onPress: () => confirmBlock(author.id, author.nickname) },
-          ]
-        : [{ text: '확인' }],
+    submitReport(target, targetId, reason).then(
+      () => {
+        onClose();
+        Alert.alert(
+          '신고가 접수됐어요',
+          '확인 후 필요한 조치를 할게요.',
+          author
+            ? [
+                { text: '확인', style: 'cancel' },
+                { text: `@${author.nickname}님 차단하기`, onPress: () => confirmBlock(author.id, author.nickname) },
+              ]
+            : [{ text: '확인' }],
+        );
+      },
+      (e: unknown) => Alert.alert('신고하지 못했어요', e instanceof Error ? e.message : '잠시 후 다시 시도해 주세요.'),
     );
   };
 
