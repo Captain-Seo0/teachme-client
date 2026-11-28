@@ -17,7 +17,15 @@ import {
   PlusIcon,
   ShareBoxIcon,
 } from '../components/ProfileIcons';
-import { fetchProfile, setFollowing as saveFollowing, USE_MOCK } from '../api';
+import {
+  deleteShort,
+  fetchLikedShorts,
+  fetchProfile,
+  setFollowing as saveFollowing,
+  setShortPinned,
+  setShortPrivate,
+  USE_MOCK,
+} from '../api';
 import { AVATAR_IMAGES } from '../constants';
 import { confirmBlock } from '../moderation/confirmBlock';
 import { unblockUser, useBlockedIds } from '../moderation/moderationStore';
@@ -168,9 +176,53 @@ function ProfileView({ initial, isMe }: { initial: ProfileData; isMe: boolean })
   const share = () =>
     Share.share({ message: `티치미 @${profile.handle}` }).catch(() => undefined);
 
-  const togglePin = (id: string) =>
-    setShorts((list) => list.map((s) => (s.id === id ? { ...s, pinned: !s.pinned } : s)));
-  const remove = (id: string) => setShorts((list) => list.filter((s) => s.id !== id));
+  const fail = (title: string) => (e: unknown) =>
+    Alert.alert(title, e instanceof Error ? e.message : '잠시 후 다시 시도해 주세요.');
+
+  // Optimistic: change the card first, undo when the server refuses.
+  const patchShort = (id: string, patch: Partial<ProfileShort>) =>
+    setShorts((list) => list.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+
+  const togglePin = (id: string) => {
+    const cur = shorts.find((s) => s.id === id);
+    if (!cur) return;
+    const next = !cur.pinned;
+    patchShort(id, { pinned: next });
+    setShortPinned(id, next).catch((e: unknown) => {
+      patchShort(id, { pinned: !next });
+      fail('고정하지 못했어요')(e);
+    });
+  };
+  const toggleVisibility = (id: string) => {
+    const cur = shorts.find((s) => s.id === id);
+    if (!cur) return;
+    const next = !cur.is_private;
+    patchShort(id, { is_private: next });
+    setShortPrivate(id, next).catch((e: unknown) => {
+      patchShort(id, { is_private: !next });
+      fail('공개 범위를 바꾸지 못했어요')(e);
+    });
+  };
+  const remove = (id: string) => {
+    const before = shorts;
+    setShorts((list) => list.filter((s) => s.id !== id));
+    deleteShort(id).catch((e: unknown) => {
+      setShorts(before);
+      fail('삭제하지 못했어요')(e);
+    });
+  };
+
+  // Liked videos are loaded the first time the tab opens (own profile only).
+  const [liked, setLiked] = useState<ProfileShort[] | null>(USE_MOCK ? [] : null);
+  const openTab = (next: Tab) => {
+    setTab(next);
+    if (next === 'likes' && isMe && liked === null) {
+      fetchLikedShorts().then(setLiked, (e: unknown) => {
+        setLiked([]);
+        fail('좋아요한 영상을 불러오지 못했어요')(e);
+      });
+    }
+  };
 
   return (
     <View style={styles.root}>
@@ -260,12 +312,12 @@ function ProfileView({ initial, isMe }: { initial: ProfileData; isMe: boolean })
         {isBlocked ? null : (
           <>
         <View style={styles.tabs}>
-          <TabButton selected={tab === 'shorts'} label="쇼츠" onPress={() => setTab('shorts')} />
+          <TabButton selected={tab === 'shorts'} label="쇼츠" onPress={() => openTab('shorts')} />
           <TabButton
             selected={tab === 'likes'}
             label="좋아요"
             icon={<HeartOutlineIcon />}
-            onPress={() => setTab('likes')}
+            onPress={() => openTab('likes')}
           />
         </View>
 
@@ -297,15 +349,19 @@ function ProfileView({ initial, isMe }: { initial: ProfileData; isMe: boolean })
                   item={item}
                   width={cardWidth}
                   onPress={() => router.navigate('/teachtok')}
-                  onMore={isMe && USE_MOCK ? (anchor) => setMenu({ id: item.id, ...anchor }) : undefined}
+                  onMore={isMe ? (anchor) => setMenu({ id: item.id, ...anchor }) : undefined}
                 />
               ))}
             </View>
             {visible.length === 0 ? <Text style={styles.empty}>아직 올린 쇼츠가 없어요</Text> : null}
           </>
         ) : (
-          // TODO(server): list of shortform_likes for this user (visible only to the owner).
-          <Text style={styles.empty}>좋아요한 영상이 아직 없어요</Text>
+          <LikedGrid
+            isMe={isMe}
+            items={liked}
+            cardWidth={cardWidth}
+            onOpen={() => router.navigate('/teachtok')}
+          />
         )}
           </>
         )}
@@ -332,8 +388,34 @@ function ProfileView({ initial, isMe }: { initial: ProfileData; isMe: boolean })
         anchor={menu ? { x: menu.x, y: menu.y } : null}
         onClose={() => setMenu(null)}
         onTogglePin={() => menu && togglePin(menu.id)}
+        onToggleVisibility={() => menu && toggleVisibility(menu.id)}
         onDelete={() => menu && remove(menu.id)}
+        pinned={!!shorts.find((s) => s.id === menu?.id)?.pinned}
+        isPrivate={!!shorts.find((s) => s.id === menu?.id)?.is_private}
       />
+    </View>
+  );
+}
+
+function LikedGrid({
+  isMe,
+  items,
+  cardWidth,
+  onOpen,
+}: {
+  isMe: boolean;
+  items: ProfileShort[] | null;
+  cardWidth: number;
+  onOpen: () => void;
+}) {
+  if (!isMe) return <Text style={styles.empty}>좋아요한 영상은 본인만 볼 수 있어요</Text>;
+  if (items === null) return <ActivityIndicator color={INK} style={{ marginTop: 32 }} />;
+  if (items.length === 0) return <Text style={styles.empty}>좋아요한 영상이 아직 없어요</Text>;
+  return (
+    <View style={styles.grid}>
+      {items.map((item) => (
+        <ShortCard key={item.id} item={item} width={cardWidth} onPress={onOpen} />
+      ))}
     </View>
   );
 }

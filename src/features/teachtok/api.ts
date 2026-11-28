@@ -239,7 +239,7 @@ export async function fetchProfile(userId: string): Promise<ProfileData | null> 
 
   const { data: shortRows, error: shortError } = await supabase
     .from('shortforms')
-    .select('id, title, subject_name, like_count')
+    .select('id, title, subject_name, like_count, is_pinned, visibility')
     .eq('user_id', userId)
     .eq('status', 'ready')
     .order('published_at', { ascending: false })
@@ -251,6 +251,8 @@ export async function fetchProfile(userId: string): Promise<ProfileData | null> 
     title: r.title as string,
     subject: r.subject_name as string,
     like_count: r.like_count as number,
+    pinned: r.is_pinned as boolean,
+    is_private: r.visibility === 'private',
     style: cardStyle(r.id as string, r.subject_name as string),
   }));
   const shownNames = row.mutual_names.map((n) => `${n}님`).join(', ');
@@ -280,4 +282,41 @@ export async function updateMyNickname(nickname: string): Promise<void> {
   const { error } = await supabase.from('profiles').update({ nickname }).eq('id', me);
   if (error?.code === '23505') throw new TeachTokError('이미 사용 중인 닉네임이에요.');
   fail(error, '닉네임을 저장하지 못했어요.');
+}
+
+// --- managing my own shortforms / liked list ------------------------------------------------------
+
+export async function setShortPinned(shortformId: string, pinned: boolean): Promise<void> {
+  if (USE_MOCK) return;
+  const { error } = await supabase.from('shortforms').update({ is_pinned: pinned }).eq('id', shortformId);
+  fail(error, '고정하지 못했어요.');
+}
+
+export async function setShortPrivate(shortformId: string, isPrivate: boolean): Promise<void> {
+  if (USE_MOCK) return;
+  const { error } = await supabase
+    .from('shortforms')
+    .update({ visibility: isPrivate ? 'private' : 'public' })
+    .eq('id', shortformId);
+  fail(error, '공개 범위를 바꾸지 못했어요.');
+}
+
+export async function deleteShort(shortformId: string): Promise<void> {
+  if (USE_MOCK) return;
+  const { error } = await supabase.from('shortforms').delete().eq('id', shortformId);
+  fail(error, '삭제하지 못했어요.');
+}
+
+/** Videos the signed-in user liked (owner-only list). */
+export async function fetchLikedShorts(): Promise<ProfileShort[]> {
+  if (USE_MOCK) return [];
+  const { data, error } = await supabase.rpc('get_my_liked_shortforms', { p_limit: 60, p_offset: 0 });
+  fail(error, '좋아요한 영상을 불러오지 못했어요.');
+  return ((data ?? []) as { id: string; title: string; subject_name: string; like_count: number }[]).map((r) => ({
+    id: r.id,
+    title: r.title,
+    subject: r.subject_name,
+    like_count: r.like_count,
+    style: cardStyle(r.id, r.subject_name),
+  }));
 }
