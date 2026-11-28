@@ -1,5 +1,5 @@
-import { ScreenPlaceholder } from '@/components/ScreenPlaceholder';
+import { ReadyScreen } from '@/features/lesson/screens/ReadyScreen';
 
-export default function LessonReadyScreen() {
-  return <ScreenPlaceholder title="lesson/ready" />;
+export default function LessonReadyRoute() {
+  return <ReadyScreen />;
 }

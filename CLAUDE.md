@@ -46,6 +46,12 @@ React Native + Expo(expo-router, TypeScript) 클라이언트. 백엔드는 Supab
 - 흐름: 홈 "수업 시작하기" → `lesson/subject`(과목 + 자료 업로드) → `lesson/student`(AI 학생 선택 + 저장) → `lesson/ready`(`lessonId` 파라미터). 단원 입력은 없고 `lesson/upload` 라우트는 subject에 합쳐졌다. ready/live/end/report는 플레이스홀더.
 - 화면 간 상태(과목, 자료 파일·메모, 선택한 학생)는 `app/lesson/_layout.tsx`의 `LessonSetupProvider`(`features/lesson/`)가 들고 있고, 수업은 student 화면의 마지막 단계에서 한 번에 만든다(`lessonService.createLesson`: lessons insert → lesson-materials 업로드 → lesson_materials insert, 실패하면 올린 파일과 lessons 행을 지우고 롤백).
 - 제한값(자료 1~5개, 개당 50MB, 메모 200자, 과목명 1~50자, 허용 형식 PDF/PNG/JPG)은 `features/lesson/constants.ts` 한 곳에 있고 서버 `db-schema.md`와 맞춘다. 저장 경로는 `{user_id}/{lesson_id}/{uuid}.{ext}`이며 원본 파일명은 `file_name`에만 쓴다. `processing_status`는 건드리지 않는다.
+- 수업 진행(`lesson/ready` → `live` → `end` → `report`, 모두 `lessonId` 파라미터): `features/lesson/screens/{Ready,Live,End,Report}Screen.tsx`, 컴포넌트·훅은 `features/lesson/live/`. 서버 호출은 `features/lesson/sessionService.ts` 한 곳에서만 한다(`materials`, `sessions/{start,turn,hint,end,report}`, 테이블 `lesson_materials`·`material_chunks`·`lesson_memos`).
+  - ready: 진입 시 `materials` 처리 시작(실패해도 진행) → 3초 카운트다운(칠판, `fontFamily.chalk`) → 마이크 권한 → `live?mic=1|0`.
+  - live: `sessions/start`(재진입 안전)로 받은 `started_at` 기준 시계. 마이크가 켜져 있으면 `useSpeechChunker`(expo-audio, metering)가 말이 멈출 때마다 녹음 조각을 잘라 `sessions/turn`으로 순서대로 보낸다. 응답 3초 넘으면 말풍선 "생각 중". 메모는 패널을 닫을 때 `lesson_memos`에 저장, 종료 시 `sessions/end`에도 같이 보낸다. 안드로이드 뒤로가기·iOS 스와이프는 종료 확인으로 막는다.
+  - end: `sessions/report`를 2초마다 조회, `done`이면 report로 이동. `failed`면 다시 시도(`sessions/end` 재호출).
+  - report: 질문 칸을 누르면 그때 내 설명. "하이라이트 숏폼 만들기"는 숏폼 화면이 생길 때까지 `showComingSoon`.
+  - 교실 일러스트는 홈과 같은 치수(`live/ClassroomStage.tsx`의 `STAGE`)와 `ILLUSTRATIONS`를 쓴다. 녹음 감도(`VOICE_DB`, `SILENCE_MS`)는 실기기 리허설 때 조정한다.
 - 과목 목록은 `subjectService.fetchSubjects`가 한 번 조회해 메모리에 두고 검색은 클라이언트에서 한다. AI 학생 카드 문구·난이도(고정값)는 `lesson/constants.ts`의 `STUDENT_CARD`, 캐러셀 순서는 `STUDENT_ORDER`(답답이 → 똑똑이 → 깐족이 → 초롱이).
 
 ## 인증·온보딩 흐름

@@ -38,3 +38,107 @@ export type LessonMaterial = {
   processing_status: MaterialStatus;
   created_at: string;
 };
+
+// ---------------------------------------------------------------------------
+// Teaching session + report. Mirrors teachme-server docs/db-schema.md
+// (`lesson_questions`, `lesson_memos`, `lesson_reports`, `material_chunks`) and
+// docs/api-spec.md (`sessions`, `materials`).
+// ---------------------------------------------------------------------------
+
+/** `lessons` columns added for the live session. */
+export type LessonSession = Lesson & {
+  started_at: string | null;
+  ended_at: string | null;
+  duration_sec: number | null;
+  used_hint: boolean;
+};
+
+export type SessionQuestion = {
+  id: string;
+  seq: number;
+  text: string;
+  asked_at_sec: number;
+};
+
+/** `POST /sessions/turn` → `event`. */
+export type SessionEvent =
+  | { type: 'listening' }
+  | { type: 'question'; question: SessionQuestion }
+  | { type: 'understood'; text: string }
+  | { type: 'retry' };
+
+export type StartSessionResponse = {
+  lesson_id: string;
+  status: 'live';
+  started_at: string;
+  planned_questions: number;
+  asked_questions: number;
+};
+
+export type MemoMode = 'handwriting' | 'keyboard';
+export type StrokeColor = 'black' | 'red' | 'blue';
+export type StrokeWidth = 1 | 2 | 3;
+
+export type MemoStroke = {
+  id: string;
+  color: StrokeColor;
+  width: StrokeWidth;
+  points: { x: number; y: number }[];
+};
+
+/** `lesson_memos` row body (one memo per lesson). */
+export type LessonMemo = {
+  mode: MemoMode;
+  strokes: MemoStroke[];
+  text: string;
+};
+
+export type ReportStatus = 'pending' | 'processing' | 'done' | 'failed';
+
+export type Evidence = { page: number; quote: string | null } | null;
+
+export type ReportQuestion = SessionQuestion & {
+  result: 'solved' | 'blocked';
+  my_answer: string;
+  hint_used: boolean;
+};
+
+export type WeakConcept = {
+  concept: string;
+  feedback: string;
+  needs_review: boolean;
+  evidence: Evidence;
+};
+
+export type ConceptStatus = 'correct' | 'vague' | 'missing' | 'misconception';
+
+export type LessonReport = {
+  subject_name: string;
+  unit_title: string | null;
+  ai_student: AiStudent;
+  ai_student_name: string;
+  started_at: string | null;
+  duration_sec: number;
+  used_hint: boolean;
+  understanding: number;
+  planned_questions: number;
+  questions: ReportQuestion[];
+  weak_concepts: WeakConcept[];
+  concept_results: { concept: string; status: ConceptStatus; reason: string; evidence: Evidence }[];
+  summary: string | null;
+};
+
+/** `POST /sessions/report`. `report` is present only when `status` is `done`. */
+export type ReportResponse = {
+  lesson_id: string;
+  status: ReportStatus;
+  error?: string | null;
+  report?: LessonReport;
+};
+
+export type MaterialChunk = {
+  material_id: string;
+  page: number;
+  chunk_index: number;
+  content: string;
+};

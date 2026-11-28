@@ -1,5 +1,5 @@
-import { ScreenPlaceholder } from '@/components/ScreenPlaceholder';
+import { EndScreen } from '@/features/lesson/screens/EndScreen';
 
-export default function LessonEndScreen() {
-  return <ScreenPlaceholder title="lesson/end" />;
+export default function LessonEndRoute() {
+  return <EndScreen />;
 }

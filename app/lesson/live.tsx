@@ -1,5 +1,5 @@
-import { ScreenPlaceholder } from '@/components/ScreenPlaceholder';
+import { LiveScreen } from '@/features/lesson/screens/LiveScreen';
 
-export default function LessonLiveScreen() {
-  return <ScreenPlaceholder title="lesson/live" />;
+export default function LessonLiveRoute() {
+  return <LiveScreen />;
 }
