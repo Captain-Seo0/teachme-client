@@ -138,6 +138,7 @@ export function FeedItemView({ item, height, active }: Props) {
 
       <CommentsSheet
         visible={commentsOpen}
+        shortformId={item.id}
         commentCount={commentCount}
         onClose={() => setCommentsOpen(false)}
         onAdded={() => setCommentCount((n) => n + 1)}

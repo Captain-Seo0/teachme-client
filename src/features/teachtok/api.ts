@@ -3,8 +3,12 @@ import { supabase } from '@/lib/supabase';
 import { STUDENT_INFO } from '@/features/onboarding/constants';
 import type { AiStudent } from '@/types/profile';
 
-import { MOCK_FEED } from './mockFeed';
-import type { FeedItem, FeedTab } from './types';
+import { MOCK_COMMENTS, MOCK_FEED } from './mockFeed';
+import { getMockProfile } from './profile/mockProfiles';
+import type { ProfileData, ProfileShort } from './profile/types';
+import type { FeedComment, FeedItem, FeedTab } from './types';
+import { avatarIndexFor } from './utils';
+import { AVATAR_IMAGES } from './constants';
 import type { ReportTarget } from './moderation/moderationStore';
 
 // Server wiring for TeachTok. Until the teachme-server migrations are applied to the Supabase project,
@@ -156,4 +160,124 @@ export async function sendReport(target: ReportTarget, targetId: string, reason:
     .insert({ reporter_id: me, target_type: target, target_id: targetId, reason });
   // 23505 = this user already reported this target; treat as success.
   if (error && error.code !== '23505') fail(error);
+}
+
+// --- comments -----------------------------------------------------------------------------------
+
+type CommentRow = {
+  id: string;
+  parent_id: string | null;
+  author_id: string;
+  author_nickname: string;
+  body: string;
+  created_at: string;
+  is_author: boolean;
+};
+
+/** Top-level comments with their replies (one level), oldest first. */
+export async function fetchComments(shortformId: string): Promise<FeedComment[]> {
+  if (USE_MOCK) return MOCK_COMMENTS;
+  const { data, error } = await supabase.rpc('get_shortform_comments', { p_shortform_id: shortformId });
+  fail(error, '댓글을 불러오지 못했어요.');
+  const rows = (data ?? []) as CommentRow[];
+  const toComment = (r: CommentRow): FeedComment => ({
+    id: r.id,
+    author: { id: r.author_id, nickname: r.author_nickname },
+    body: r.body,
+    created_at: r.created_at,
+    is_author: r.is_author,
+    replies: [],
+  });
+  const top = new Map<string, FeedComment>();
+  rows.filter((r) => !r.parent_id).forEach((r) => top.set(r.id, toComment(r)));
+  // Replies whose parent is hidden (e.g. a blocked user's comment) are dropped with it.
+  rows.filter((r) => r.parent_id).forEach((r) => top.get(r.parent_id as string)?.replies.push(toComment(r)));
+  return [...top.values()];
+}
+
+export async function postComment(shortformId: string, body: string, parentId: string | null): Promise<void> {
+  if (USE_MOCK) return;
+  const me = await currentUserId();
+  const { error } = await supabase
+    .from('shortform_comments')
+    .insert({ shortform_id: shortformId, user_id: me, body, parent_id: parentId });
+  fail(error, '댓글을 등록하지 못했어요.');
+}
+
+// --- profile ------------------------------------------------------------------------------------
+
+type ProfileRow = {
+  id: string;
+  nickname: string;
+  avatar: string;
+  school_name: string | null;
+  grade: number | null;
+  follower_count: number;
+  following_count: number;
+  like_count: number;
+  viewer_following: boolean;
+  mutual_names: string[];
+  mutual_count: number;
+};
+
+// Cards without a thumbnail get a stable color from the id (thumbnails live in a private bucket).
+const CARD_COLORS = ['#2F5B2C', '#1B2620', '#E4F6E9', '#FFFDFA'] as const;
+const CARD_GLYPH_COLORS = ['#A6E07A', '#2CD05D', '#17803A', '#25B851'] as const;
+
+function cardStyle(id: string, subject: string): ProfileShort['style'] {
+  const i = avatarIndexFor(id, CARD_COLORS.length);
+  return { bg: CARD_COLORS[i], glyph: subject.slice(0, 1), glyphColor: CARD_GLYPH_COLORS[i], glyphSize: 40 };
+}
+
+/** Null when the profile does not exist or the user has blocked the viewer. */
+export async function fetchProfile(userId: string): Promise<ProfileData | null> {
+  if (USE_MOCK) return getMockProfile(userId);
+  const { data, error } = await supabase.rpc('get_teachtok_profile', { p_user_id: userId });
+  fail(error, '프로필을 불러오지 못했어요.');
+  const row = ((data ?? []) as ProfileRow[])[0];
+  if (!row) return null;
+
+  const { data: shortRows, error: shortError } = await supabase
+    .from('shortforms')
+    .select('id, title, subject_name, like_count')
+    .eq('user_id', userId)
+    .eq('status', 'ready')
+    .order('published_at', { ascending: false })
+    .limit(60);
+  fail(shortError, '프로필을 불러오지 못했어요.');
+
+  const shorts = (shortRows ?? []).map((r) => ({
+    id: r.id as string,
+    title: r.title as string,
+    subject: r.subject_name as string,
+    like_count: r.like_count as number,
+    style: cardStyle(r.id as string, r.subject_name as string),
+  }));
+  const shownNames = row.mutual_names.map((n) => `${n}님`).join(', ');
+  return {
+    id: row.id,
+    // The DB has no separate @handle yet, so the nickname is shown.
+    handle: row.nickname,
+    nickname: row.nickname,
+    school_label: [row.school_name, row.grade ? `${row.grade}학년` : null].filter(Boolean).join(' · '),
+    avatar_index: avatarIndexFor(row.id, AVATAR_IMAGES.length),
+    followers: row.follower_count,
+    following: row.following_count,
+    likes: row.like_count,
+    mutuals:
+      row.mutual_count > 0
+        ? { names: shownNames, extra: Math.max(0, row.mutual_count - row.mutual_names.length) }
+        : undefined,
+    viewer_following: row.viewer_following,
+    shorts,
+  };
+}
+
+/** Signed-in user's own nickname change (profiles RLS: own row). */
+export async function updateMyNickname(nickname: string): Promise<void> {
+  if (USE_MOCK) return;
+  const me = await currentUserId();
+  const { error } = await supabase.from('profiles').update({ nickname }).eq('id', me);
+  if (error?.code === '23505') throw new TeachTokError('이미 사용 중인 닉네임이에요.');
+  fail(error, '닉네임을 저장하지 못했어요.');
 }

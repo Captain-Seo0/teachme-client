@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { fontFamily } from '@/theme';
 
-import { CardMoreIcon, LockBadgeIcon, PinBadgeIcon, PlayTriIcon } from '../components/ProfileIcons';
+import { CardMoreIcon, LockBadgeIcon, PinBadgeIcon } from '../components/ProfileIcons';
 import { GradientOverlay } from '../components/GradientOverlay';
 import { formatViews } from '../utils';
 import type { ProfileShort } from './types';
@@ -48,8 +48,8 @@ export function ShortCard({ item, width, onPress, onMore }: Props) {
         {item.title}
       </Text>
       <View style={styles.views}>
-        <PlayTriIcon />
-        <Text style={styles.viewsText}>{formatViews(item.view_count)}</Text>
+        <Text style={styles.heart}>♥</Text>
+        <Text style={styles.viewsText}>{formatViews(item.like_count)}</Text>
       </View>
       {onMore ? (
         <Pressable
@@ -94,6 +94,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   views: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  heart: { fontSize: 9, lineHeight: 14, color: '#FFFFFF' },
   viewsText: { fontFamily: fontFamily.body.medium, fontSize: 10, lineHeight: 14, color: '#FFFFFF' },
   more: { position: 'absolute', right: 4, top: 4 },
   badge: {

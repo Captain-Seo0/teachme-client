@@ -15,10 +15,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAuth } from '@/features/auth/AuthProvider';
 import { showComingSoon } from '@/features/home/comingSoon';
 import { NICKNAME_MAX, NICKNAME_MIN } from '@/features/onboarding/constants';
 import { colors, fontFamily, layout, radius } from '@/theme';
 
+import { updateMyNickname, USE_MOCK } from '../api';
 import { BackIcon, Chevron16Icon } from '../components/ProfileIcons';
 import { AVATAR_IMAGES } from '../constants';
 import { ME_ID, MOCK_PROFILES } from './mockProfiles';
@@ -36,15 +38,20 @@ const HANDLE_PATTERN = /^[a-z0-9_.]{4,20}$/;
 export default function ProfileEditScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { profile: myProfile } = useAuth();
   const initial = getMyEdits();
   const [avatarIndex, setAvatarIndex] = useState(initial.avatar_index);
-  const [nickname, setNickname] = useState(initial.nickname);
+  const [nickname, setNickname] = useState(USE_MOCK ? initial.nickname : (myProfile?.nickname ?? initial.nickname));
+  const [saving, setSaving] = useState(false);
   const [handle, setHandle] = useState(initial.handle);
   const [interests, setInterests] = useState(initial.interests);
   const [schoolPublic, setSchoolPublic] = useState(initial.school_public);
   const [focused, setFocused] = useState<'nickname' | 'handle' | null>('nickname');
 
   const me = MOCK_PROFILES[ME_ID];
+  const schoolLabel = USE_MOCK
+    ? me.school_label.replace('마이스터고', '마이스터고등학교')
+    : [myProfile?.school_name, myProfile?.grade ? `${myProfile.grade}학년` : null].filter(Boolean).join(' · ');
 
   const toggleInterest = (name: string) =>
     setInterests((list) => (list.includes(name) ? list.filter((n) => n !== name) : [...list, name]));
@@ -55,13 +62,24 @@ export default function ProfileEditScreen() {
       Alert.alert('닉네임을 확인해 주세요', `닉네임은 ${NICKNAME_MIN}~${NICKNAME_MAX}자로 적어 주세요.`);
       return;
     }
-    if (!HANDLE_PATTERN.test(handle)) {
+    if (USE_MOCK && !HANDLE_PATTERN.test(handle)) {
       Alert.alert('아이디를 확인해 주세요', '영문 소문자, 숫자, 밑줄(_), 마침표(.)로 4~20자여야 해요.');
       return;
     }
-    // TODO(server): update profiles (nickname / avatar / school visibility) and the handle once it exists.
+    // Only the nickname is stored on the server. TODO(server): avatar, handle, interests, school visibility.
     saveMyEdits({ handle, nickname: trimmed, avatar_index: avatarIndex, interests, school_public: schoolPublic });
-    router.back();
+    if (USE_MOCK) {
+      router.back();
+      return;
+    }
+    if (saving) return;
+    setSaving(true);
+    updateMyNickname(trimmed)
+      .then(() => router.back())
+      .catch((e: unknown) =>
+        Alert.alert('저장하지 못했어요', e instanceof Error ? e.message : '잠시 후 다시 시도해 주세요.'),
+      )
+      .finally(() => setSaving(false));
   };
 
   return (
@@ -92,7 +110,7 @@ export default function ProfileEditScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`캐릭터 ${i + 1}`}
                 accessibilityState={{ selected: i === avatarIndex }}
-                onPress={() => setAvatarIndex(i)}
+                onPress={() => (USE_MOCK ? setAvatarIndex(i) : showComingSoon())}
                 style={[styles.choice, i === avatarIndex && styles.choiceOn]}
               >
                 <Image source={src} style={styles.choiceImage} />
@@ -115,6 +133,7 @@ export default function ProfileEditScreen() {
           />
         </Field>
 
+        {USE_MOCK ? (
         <Field label="아이디" hint="아이디는 30일에 한 번만 바꿀 수 있어요">
           <View style={[styles.input, styles.inputRow, focused === 'handle' && styles.inputFocus]}>
             <Text style={styles.at}>@</Text>
@@ -130,10 +149,11 @@ export default function ProfileEditScreen() {
             />
           </View>
         </Field>
+        ) : null}
 
         <Field label="학교 · 학년">
           <Pressable accessibilityRole="button" onPress={showComingSoon} style={[styles.input, styles.inputRow]}>
-            <Text style={[styles.inputBare, styles.schoolText]}>{me.school_label.replace('마이스터고', '마이스터고등학교')}</Text>
+            <Text style={[styles.inputBare, styles.schoolText]}>{schoolLabel}</Text>
             <Chevron16Icon />
           </Pressable>
         </Field>
