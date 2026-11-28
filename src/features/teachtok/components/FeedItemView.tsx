@@ -1,14 +1,17 @@
 import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { showComingSoon } from '@/features/home/comingSoon';
-import { AVATAR_OPTIONS } from '@/features/onboarding/constants';
 import { colors, fontFamily, layout, radius } from '@/theme';
 
+import { AVATAR_IMAGES } from '../constants';
 import type { FeedItem } from '../types';
+import { avatarIndexFor } from '../utils';
+import { CommentsSheet } from './CommentsSheet';
 import { GradientOverlay } from './GradientOverlay';
+import { ShareSheet } from './ShareSheet';
 import { SideActions } from './SideActions';
 
 type Props = { item: FeedItem; height: number; active: boolean };
@@ -27,7 +30,10 @@ export function FeedItemView({ item, height, active }: Props) {
   const [liked, setLiked] = useState(item.viewer.liked);
   const [saved, setSaved] = useState(item.viewer.saved);
   const [likeCount, setLikeCount] = useState(item.like_count);
+  const [commentCount, setCommentCount] = useState(item.comment_count);
   const [paused, setPaused] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const player = useVideoPlayer(item.video_url, (p) => {
     p.loop = true;
@@ -35,7 +41,7 @@ export function FeedItemView({ item, height, active }: Props) {
   });
 
   // Plays only while the card is the visible one and the user has not tapped to pause.
-  const shouldPlay = active && !paused && item.video_url !== null;
+  const shouldPlay = active && !paused && !commentsOpen && !shareOpen && item.video_url !== null;
   useEffect(() => {
     if (shouldPlay) player.play();
     else player.pause();
@@ -50,7 +56,7 @@ export function FeedItemView({ item, height, active }: Props) {
   const duration = player.duration > 0 ? player.duration : item.duration_sec;
   const progress = Math.min(1, Math.max(0, time.currentTime / duration));
 
-  const avatarColor = AVATAR_OPTIONS.find((a) => a.id === item.author.avatar_key)?.color ?? colors.green[100];
+  const avatar = AVATAR_IMAGES[avatarIndexFor(item.author.id, AVATAR_IMAGES.length)];
 
   const toggleLike = () => {
     setLikeCount((n) => n + (liked ? -1 : 1));
@@ -83,17 +89,17 @@ export function FeedItemView({ item, height, active }: Props) {
           liked={liked}
           saved={saved}
           likeCount={likeCount}
-          commentCount={item.comment_count}
+          commentCount={commentCount}
           onLike={toggleLike}
-          onComment={showComingSoon}
+          onComment={() => setCommentsOpen(true)}
           onSave={() => setSaved((v) => !v)}
-          onShare={showComingSoon}
+          onShare={() => setShareOpen(true)}
         />
       </View>
 
       <View pointerEvents="box-none" style={styles.authorWrap}>
         <Pressable style={styles.authorRow} onPress={showComingSoon} accessibilityRole="button">
-          <View style={[styles.avatar, { backgroundColor: avatarColor }]} />
+          <Image source={avatar} style={styles.avatar} />
           <View style={styles.authorBody}>
             <View style={styles.names}>
               <Text style={styles.nickname}>@{item.author.nickname}</Text>
@@ -109,6 +115,19 @@ export function FeedItemView({ item, height, active }: Props) {
           </View>
         </Pressable>
       </View>
+
+      <CommentsSheet
+        visible={commentsOpen}
+        commentCount={commentCount}
+        onClose={() => setCommentsOpen(false)}
+        onAdded={() => setCommentCount((n) => n + 1)}
+      />
+      <ShareSheet
+        visible={shareOpen}
+        item={item}
+        onClose={() => setShareOpen(false)}
+        onSave={() => setSaved(true)}
+      />
 
       <View style={styles.track}>
         <View style={[styles.fill, { width: `${progress * 100}%` }]} />

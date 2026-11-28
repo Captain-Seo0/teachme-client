@@ -19,3 +19,17 @@ export type FeedItem = {
   viewer: { liked: boolean; saved: boolean; following: boolean };
   hashtags: string[];
 };
+
+/** A comment on a shortform. `replies` is one level deep (Figma "답글 펼침"). */
+export type FeedComment = {
+  id: string;
+  author: { id: string; nickname: string };
+  body: string;
+  created_at: string;
+  /** True when the commenter is the shortform's author (shows the "작성자" badge). */
+  is_author: boolean;
+  replies: FeedComment[];
+};
+
+/** A friend shown in the share sheet's "친구에게 보내기" row. */
+export type ShareFriend = { id: string; name: string };

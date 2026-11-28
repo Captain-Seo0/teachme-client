@@ -1,0 +1,246 @@
+import { useMemo, useState } from 'react';
+import {
+  FlatList,
+  Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { fontFamily, radius } from '@/theme';
+
+import { AVATAR_IMAGES, COMMENT_MAX_LENGTH } from '../constants';
+import { MOCK_COMMENTS } from '../mockFeed';
+import type { FeedComment } from '../types';
+import { avatarIndexFor, relativeTime } from '../utils';
+import { GradientOverlay } from './GradientOverlay';
+import { CloseSmIcon, ReplyArrowIcon, ReplyChevronIcon, ReplyDotIcon, SendIcon } from './SheetIcons';
+
+type Props = {
+  visible: boolean;
+  commentCount: number;
+  onClose: () => void;
+  /** Called after a comment or reply is added, so the feed can bump its counter. */
+  onAdded: () => void;
+};
+
+// Source: Figma TOK comments (node 4:4293): sheet starts 232 from the top of a 812 high screen (580 high),
+// dark rounded header, list rows 20 / 10 padding, input pill 283 x 32 with a send icon.
+const SHEET_HEIGHT_RATIO = 580 / 812;
+const SHEET_BG = '#F7F8F8';
+const INK = '#1B2620';
+const MUTED = '#5E6B63';
+
+export function CommentsSheet({ visible, commentCount, onClose, onAdded }: Props) {
+  const insets = useSafeAreaInsets();
+  // TODO(server): load/insert shortform_comments; this list only lives in memory for now.
+  const [comments, setComments] = useState<FeedComment[]>(MOCK_COMMENTS);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [text, setText] = useState('');
+  const [replyTo, setReplyTo] = useState<FeedComment | null>(null);
+
+  const trimmed = text.trim();
+  const canSend = trimmed.length > 0;
+  const total = Math.max(commentCount, comments.length);
+
+  const submit = () => {
+    if (!canSend) return;
+    const next: FeedComment = {
+      id: `local-${Date.now()}`,
+      author: { id: 'me', nickname: '나' },
+      body: trimmed,
+      created_at: new Date().toISOString(),
+      is_author: false,
+      replies: [],
+    };
+    if (replyTo) {
+      setComments((list) =>
+        list.map((c) => (c.id === replyTo.id ? { ...c, replies: [...c.replies, next] } : c)),
+      );
+      setExpanded((e) => ({ ...e, [replyTo.id]: true }));
+    } else {
+      setComments((list) => [...list, next]);
+    }
+    setText('');
+    setReplyTo(null);
+    onAdded();
+  };
+
+  const renderItem = useMemo(
+    () =>
+      function Row({ item }: { item: FeedComment }) {
+        const open = !!expanded[item.id];
+        return (
+          <View>
+            <CommentRow comment={item} onReply={() => setReplyTo(item)}>
+              {item.replies.length > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setExpanded((e) => ({ ...e, [item.id]: !open }))}
+                  style={styles.replyToggle}
+                >
+                  <ReplyDotIcon />
+                  <Text style={styles.toggleText}>{open ? '답글 숨기기' : `답글 ${item.replies.length}개`}</Text>
+                  <ReplyChevronIcon open={open} />
+                </Pressable>
+              ) : null}
+            </CommentRow>
+            {open
+              ? item.replies.map((r) => (
+                  <CommentRow key={r.id} comment={r} reply onReply={() => setReplyTo(item)} />
+                ))
+              : null}
+          </View>
+        );
+      },
+    [expanded],
+  );
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <View style={styles.root}>
+        <Pressable style={styles.dim} onPress={onClose} accessibilityLabel="댓글 닫기" />
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={[styles.sheet, { height: `${SHEET_HEIGHT_RATIO * 100}%` as const }]}>
+            <View style={styles.header}>
+              <GradientOverlay position="top" height={64} from="#000000" to="#3A403D" />
+              <Text style={styles.headerTitle}>댓글 {total}개</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="닫기" hitSlop={8} onPress={onClose}>
+                <CloseSmIcon />
+              </Pressable>
+            </View>
+
+            <FlatList
+              data={comments}
+              keyExtractor={(c) => c.id}
+              renderItem={renderItem}
+              extraData={expanded}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.list}
+              ItemSeparatorComponent={Separator}
+              ListEmptyComponent={<Text style={styles.empty}>첫 댓글을 남겨보세요</Text>}
+            />
+
+            <View style={[styles.inputBar, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+              <View style={styles.inputWrap}>
+                {replyTo ? (
+                  <Pressable onPress={() => setReplyTo(null)} accessibilityLabel="답글 취소">
+                    <Text style={styles.replyHint}>@{replyTo.author.nickname}</Text>
+                  </Pressable>
+                ) : null}
+                <TextInput
+                  value={text}
+                  onChangeText={setText}
+                  placeholder="댓글을 뭐라고 쓸까..."
+                  placeholderTextColor="rgba(138,150,143,0.8)"
+                  maxLength={COMMENT_MAX_LENGTH}
+                  returnKeyType="send"
+                  onSubmitEditing={submit}
+                  style={styles.input}
+                />
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="댓글 등록"
+                disabled={!canSend}
+                onPress={submit}
+              >
+                <SendIcon active={canSend} />
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </View>
+    </Modal>
+  );
+}
+
+function Separator() {
+  return <View style={styles.separator} />;
+}
+
+type RowProps = {
+  comment: FeedComment;
+  reply?: boolean;
+  onReply: () => void;
+  children?: React.ReactNode;
+};
+
+function CommentRow({ comment, reply = false, onReply, children }: RowProps) {
+  const avatar = AVATAR_IMAGES[avatarIndexFor(comment.author.id, AVATAR_IMAGES.length)];
+  const size = reply ? 32 : 40;
+  return (
+    <View style={[styles.row, reply && styles.replyRow]}>
+      <Image source={avatar} style={{ width: size, height: size, borderRadius: radius.full }} />
+      <View style={styles.rowBody}>
+        <View style={styles.nameLine}>
+          <Text style={styles.nickname}>@{comment.author.nickname}</Text>
+          {comment.is_author ? (
+            <View style={styles.authorBadge}>
+              <Text style={styles.authorBadgeText}>작성자</Text>
+            </View>
+          ) : null}
+          <Text style={styles.time}>({relativeTime(comment.created_at)})</Text>
+        </View>
+        <Text style={styles.body}>{comment.body}</Text>
+        {children ?? (
+          <Pressable accessibilityRole="button" onPress={onReply} style={styles.replyButton}>
+            <ReplyArrowIcon />
+            <Text style={styles.replyText}>답글 달기</Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, justifyContent: 'flex-end' },
+  dim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(15,26,19,0.5)' },
+  sheet: { backgroundColor: SHEET_BG, overflow: 'hidden', borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    padding: 20,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    overflow: 'hidden',
+  },
+  headerTitle: { fontFamily: fontFamily.display, fontSize: 16, lineHeight: 16, letterSpacing: -0.32, color: '#FFFFFF' },
+  list: { paddingTop: 24, paddingBottom: 24 },
+  separator: { height: 14 },
+  empty: { textAlign: 'center', marginTop: 40, fontFamily: fontFamily.body.medium, fontSize: 13, color: MUTED },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 20, paddingVertical: 10 },
+  replyRow: { paddingLeft: 20 + 40 + 12, paddingVertical: 6 },
+  rowBody: { flex: 1, gap: 4 },
+  nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  nickname: { fontFamily: fontFamily.display, fontSize: 12, lineHeight: 12, letterSpacing: -0.24, color: INK },
+  time: { fontFamily: fontFamily.body.medium, fontSize: 10, lineHeight: 10, letterSpacing: -0.2, color: INK },
+  authorBadge: { paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: '#E4F6E9' },
+  authorBadgeText: { fontFamily: fontFamily.body.bold, fontSize: 9, lineHeight: 13, color: '#25B851' },
+  body: { fontFamily: fontFamily.body.medium, fontSize: 12, lineHeight: 14.4, letterSpacing: -0.12, color: INK },
+  replyButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 },
+  replyText: { fontFamily: fontFamily.body.medium, fontSize: 12, lineHeight: 14.4, letterSpacing: -0.12, color: MUTED },
+  replyToggle: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 },
+  toggleText: { fontFamily: fontFamily.body.medium, fontSize: 12, lineHeight: 14.4, letterSpacing: -0.12, color: INK },
+  inputBar: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingTop: 10 },
+  inputWrap: {
+    flex: 1,
+    height: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 20,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
+  },
+  replyHint: { fontFamily: fontFamily.body.bold, fontSize: 12, color: '#25B851' },
+  input: { flex: 1, padding: 0, fontFamily: fontFamily.body.regular, fontSize: 14, color: INK },
+});

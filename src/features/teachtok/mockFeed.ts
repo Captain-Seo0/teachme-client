@@ -1,4 +1,4 @@
-import type { FeedItem } from './types';
+import type { FeedComment, FeedItem, ShareFriend } from './types';
 
 // TODO(server): replace with GET /functions/v1/api/feed once the endpoint exists (docs/api-spec.md).
 // Public sample clips are used only so the player can be tried on a phone.
@@ -65,4 +65,33 @@ export const MOCK_FEED: FeedItem[] = [
     viewer: { liked: false, saved: false, following: false },
     hashtags: ['영어', '현재완료'],
   },
+];
+
+const ago = (sec: number) => new Date(Date.now() - sec * 1000).toISOString();
+
+// TODO(server): replace with rows of shortform_comments (+ replies) joined with public_profiles.
+export const MOCK_COMMENTS: FeedComment[] = [
+  { id: 'c1', author: { id: 'id22320', nickname: 'id22320' }, body: '정말 잘 가르치시네요. 살짝 놀랍습니다.', created_at: ago(2 * 86400), is_author: false, replies: [] },
+  { id: 'c2', author: { id: 'yeonjunkim09', nickname: 'yeonjunkim09' }, body: '해당 개념은 어떻게 이루어지는지 궁금합니다.', created_at: ago(3600), is_author: false, replies: [] },
+  {
+    id: 'c3',
+    author: { id: 'givemethescore', nickname: 'givemethescore' },
+    body: '안녕하세요. 친구추가 부탁드려요.',
+    created_at: ago(7 * 86400),
+    is_author: false,
+    replies: [
+      { id: 'c3r1', author: { id: 'u1', nickname: 'teachme12' }, body: '반가워요! 팔로우했어요 :)', created_at: ago(5 * 86400), is_author: true, replies: [] },
+    ],
+  },
+  { id: 'c4', author: { id: 'therealstudent', nickname: 'therealstudent' }, body: 'AI 반응 개꿀잼이누 ㅋㅋ 엌ㅋㅋㅋ', created_at: ago(3600), is_author: false, replies: [] },
+];
+
+// TODO(server): friends = follows in both directions (see DM spec, currently on hold).
+export const MOCK_FRIENDS: ShareFriend[] = [
+  { id: 'id22320', name: 'id22320' },
+  { id: 'yeonjun', name: '연준' },
+  { id: 'givemethescore', name: '점수주세요' },
+  { id: 'therealstudent', name: '진짜학생' },
+  { id: 'seojun', name: '서준' },
+  { id: 'sujin', name: '수진' },
 ];
