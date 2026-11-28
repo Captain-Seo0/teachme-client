@@ -17,7 +17,7 @@ import type { AiStudent } from '@/types/profile';
 
 import { LessonLayout } from '../components/LessonLayout';
 import { StudentCard } from '../components/StudentCard';
-import { STUDENT_ORDER } from '../constants';
+import { LARGE_MATERIAL_BYTES, STUDENT_ORDER } from '../constants';
 import { createLesson, LessonServiceError } from '../lessonService';
 import { useLessonSetup } from '../LessonSetupProvider';
 
@@ -34,7 +34,7 @@ export function StudentScreen() {
   const selected: AiStudent = aiStudent ?? profile?.matched_student ?? STUDENT_ORDER[0];
   const index = Math.max(0, STUDENT_ORDER.indexOf(selected));
   const [saving, setSaving] = useState(false);
-  const [progress, setProgress] = useState<{ current: number; total: number }>();
+  const [progress, setProgress] = useState<{ current: number; total: number; name: string; large: boolean }>();
   const [error, setError] = useState<string>();
 
   // Opened without going through the subject screen (e.g. restored route): start over there.
@@ -60,9 +60,10 @@ export function StudentScreen() {
         {
           subjectName,
           aiStudent: selected,
-          materials: materials.map((m) => ({ uri: m.uri, name: m.name, mime: m.mime, note: m.note })),
+          materials: materials.map((m) => ({ uri: m.uri, name: m.name, mime: m.mime, size: m.size, note: m.note })),
         },
-        (current, total) => setProgress({ current, total }),
+        (current, total, file) =>
+          setProgress({ current, total, name: file.name, large: (file.size ?? 0) >= LARGE_MATERIAL_BYTES }),
       );
       router.replace({ pathname: '/lesson/ready', params: { lessonId } });
     } catch (e) {
@@ -80,8 +81,9 @@ export function StudentScreen() {
       cta={{ label: '수업 시작하기', onPress: save, loading: saving }}
       footerNote={
         saving && progress ? (
-          <Text accessibilityLiveRegion="polite" style={styles.progress}>
-            {progress.current}/{progress.total}개 업로드 중
+          <Text accessibilityLiveRegion="polite" style={styles.progress} numberOfLines={3}>
+            {`${progress.current}/${progress.total}개 업로드 중\n${progress.name}`}
+            {progress.large ? '\n큰 파일은 시간이 조금 걸려요. 잠시만 기다려 주세요.' : ''}
           </Text>
         ) : error ? (
           <Text accessibilityLiveRegion="polite" style={styles.error}>

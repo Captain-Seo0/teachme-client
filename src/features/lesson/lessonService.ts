@@ -43,6 +43,8 @@ export type LessonMaterialDraft = {
   /** Original file name, stored as `file_name`. */
   name: string;
   mime: MaterialMime;
+  /** Size reported by the picker, only used for the progress hint (the real size is measured at upload). */
+  size?: number;
   note: string;
 };
 
@@ -52,8 +54,8 @@ export type NewLessonInput = {
   materials: LessonMaterialDraft[];
 };
 
-/** Called before each file upload, with 1-based `current`. */
-export type UploadProgress = (current: number, total: number) => void;
+/** Called before each file upload, with 1-based `current` and the file being uploaded. */
+export type UploadProgress = (current: number, total: number, file: { name: string; size?: number }) => void;
 
 /**
  * Creates the lesson in one go: insert lessons row → upload every file → insert lesson_materials rows.
@@ -81,7 +83,7 @@ export async function createLesson(
   try {
     const rows: Record<string, unknown>[] = [];
     for (const [index, material] of input.materials.entries()) {
-      onProgress?.(index + 1, input.materials.length);
+      onProgress?.(index + 1, input.materials.length, { name: material.name, size: material.size });
 
       const body = await (await fetch(material.uri)).arrayBuffer();
       if (body.byteLength === 0) throw new LessonServiceError(EMPTY_FILE_MESSAGE);
