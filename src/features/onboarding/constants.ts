@@ -32,6 +32,8 @@ export const ILLUSTRATIONS = {
   teacher: require('../../../assets/images/teacher.png') as ImageSourcePropType,
   /** Full welcome graphic: chalkboard with "오늘부터 나도 선생님!" and three student faces baked in. */
   chalkboard: require('../../../assets/images/chalkboard.png') as ImageSourcePropType,
+  /** Wood floor texture of the home classroom (Figma 16:808 with its multiply tint already applied). */
+  classroomFloor: require('../../../assets/images/classroom-floor.png') as ImageSourcePropType,
   /** AI student faces (head only, 447 x 447 = 149 @3x), transparent background. */
   students: {
     dapdapi: require('../../../assets/images/dapdapi.png') as ImageSourcePropType,

@@ -38,7 +38,7 @@ React Native + Expo(expo-router, TypeScript) 클라이언트. 백엔드는 Supab
 ## 홈·탭
 - 홈 화면(`src/features/home/screens/HomeScreen.tsx`)은 Figma "홈 → 수업 시작"의 홈 화면(16:798)이다. `app/(tabs)/index.tsx`는 이 화면을 re-export만 한다. profile은 `useAuth()`의 값만 쓰고 다시 조회하지 않으며, `matched_student`에 맞는 일러스트를 `ILLUSTRATIONS.students`에서 가져온다.
 - 칠판(`ExamBoard`)은 시험 일정 기능이 없어 빈 상태("시험 일정을 등록해 주세요")만 보여준다. 메뉴·알림·칠판은 `home/comingSoon.ts`의 "준비 중이에요" 알림만 띄운다(다른 팀원이 화면 제작 예정).
-- 교실 바닥 이미지는 에셋이 없어 `illustration.woodLight` 단색으로 대체했다. 에셋이 오면 `HomeScreen`의 `floor` 뷰를 교체한다.
+- 교실 바닥은 `ILLUSTRATIONS.classroomFloor`(`assets/images/classroom-floor.png`, Figma 16:808에 multiply 틴트를 적용한 626px 텍스처)를 `resizeMode="cover"`로 깐다. 학생은 `ILLUSTRATIONS.students`(얼굴, 온보딩 카드)와 `ILLUSTRATIONS.studentsFull`(머리+몸통, 홈)을 구분해 쓴다. 두 PNG는 Figma 캐릭터모음(16:1576)에서 3x로 만든 투명 배경 원본이다.
 - 하단 알약 탭바는 `home/components/HomeTabBar.tsx`이며 `app/(tabs)/_layout.tsx`가 `tabBar`로 꽂는다(`expo-router/tabs`의 `BottomTabBarProps`). 탭 이름 `index`/`teachtok`/`my`에 맞춰 `TABS`를 늘린다. 탭바는 화면 위에 떠 있으므로(absolute) 새 탭 화면은 `tabBarClearance(insets.bottom)`만큼 아래를 비워야 한다.
 - `lesson/*`은 `(tabs)` 밖에 있어 수업 화면에서는 탭바가 보이지 않는다. `teachtok`·`my`는 플레이스홀더이고, `DevSignOutButton`(__DEV__)은 `my`에 있다.
 

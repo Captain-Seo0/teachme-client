@@ -38,8 +38,11 @@ export default function HomeScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: tabBarClearance(insets.bottom) + spacing[16] }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Placeholder for the classroom floor graphic (see report: wood floor asset). */}
-        <View style={[styles.floor, { top: stageTop + FLOOR_TOP }]} />
+        <Image
+          source={ILLUSTRATIONS.classroomFloor}
+          resizeMode="cover"
+          style={[styles.floor, { top: stageTop + FLOOR_TOP }]}
+        />
 
         <View style={[styles.header, { paddingTop: insets.top + HEADER_TOP_GAP }]}>
           <Pressable
@@ -88,7 +91,6 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg.canvas },
   content: { flexGrow: 1 },
-  // Stands in for the wood floor image until the asset is provided.
   floor: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.illustration.woodLight },
   header: {
     paddingHorizontal: layout.screenMargin,
