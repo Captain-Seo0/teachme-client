@@ -45,7 +45,7 @@ React Native + Expo(expo-router, TypeScript) 클라이언트. 백엔드는 Supab
 ## 수업 준비 (lesson)
 - 흐름: 홈 "수업 시작하기" → `lesson/subject`(과목 + 자료 업로드) → `lesson/student`(AI 학생 선택 + 저장) → `lesson/ready`(`lessonId` 파라미터). 단원 입력은 없고 `lesson/upload` 라우트는 subject에 합쳐졌다. ready/live/end/report는 플레이스홀더.
 - 화면 간 상태(과목, 자료 파일·메모, 선택한 학생)는 `app/lesson/_layout.tsx`의 `LessonSetupProvider`(`features/lesson/`)가 들고 있고, 수업은 student 화면의 마지막 단계에서 한 번에 만든다(`lessonService.createLesson`: lessons insert → lesson-materials 업로드 → lesson_materials insert, 실패하면 올린 파일과 lessons 행을 지우고 롤백).
-- 제한값(자료 1~5개, 개당 20MB, 메모 200자, 과목명 1~50자, 허용 형식 PDF/PNG/JPG)은 `features/lesson/constants.ts` 한 곳에 있고 서버 `db-schema.md`와 맞춘다. 저장 경로는 `{user_id}/{lesson_id}/{uuid}.{ext}`이며 원본 파일명은 `file_name`에만 쓴다. `processing_status`는 건드리지 않는다.
+- 제한값(자료 1~5개, 개당 50MB, 메모 200자, 과목명 1~50자, 허용 형식 PDF/PNG/JPG)은 `features/lesson/constants.ts` 한 곳에 있고 서버 `db-schema.md`와 맞춘다. 저장 경로는 `{user_id}/{lesson_id}/{uuid}.{ext}`이며 원본 파일명은 `file_name`에만 쓴다. `processing_status`는 건드리지 않는다.
 - 과목 목록은 `subjectService.fetchSubjects`가 한 번 조회해 메모리에 두고 검색은 클라이언트에서 한다. AI 학생 카드 문구·난이도(고정값)는 `lesson/constants.ts`의 `STUDENT_CARD`, 캐러셀 순서는 `STUDENT_ORDER`(답답이 → 똑똑이 → 깐족이 → 초롱이).
 
 ## 인증·온보딩 흐름

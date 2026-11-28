@@ -4,12 +4,13 @@ import {
   ALLOWED_MIME,
   EXTENSION_MIME,
   MAX_MATERIAL_BYTES,
+  MAX_MATERIAL_MB,
   MAX_MATERIALS,
   MAX_SUBJECT_LENGTH,
 } from './constants';
 
 export const UNSUPPORTED_FORMAT_MESSAGE = 'PDF로 변환해서 올려주세요. (PDF, PNG, JPG만 올릴 수 있어요)';
-export const TOO_LARGE_MESSAGE = '파일은 20MB 이하만 올릴 수 있어요.';
+export const TOO_LARGE_MESSAGE = `파일은 ${MAX_MATERIAL_MB}MB 이하만 올릴 수 있어요.`;
 export const EMPTY_FILE_MESSAGE = '비어 있는 파일은 올릴 수 없어요.';
 export const TOO_MANY_MESSAGE = `자료는 최대 ${MAX_MATERIALS}개까지 올릴 수 있어요.`;
 
