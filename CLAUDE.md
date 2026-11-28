@@ -42,6 +42,12 @@ React Native + Expo(expo-router, TypeScript) 클라이언트. 백엔드는 Supab
 - 하단 알약 탭바는 `home/components/HomeTabBar.tsx`이며 `app/(tabs)/_layout.tsx`가 `tabBar`로 꽂는다(`expo-router/tabs`의 `BottomTabBarProps`). 탭 이름 `index`/`teachtok`/`my`에 맞춰 `TABS`를 늘린다. 탭바는 화면 위에 떠 있으므로(absolute) 새 탭 화면은 `tabBarClearance(insets.bottom)`만큼 아래를 비워야 한다.
 - `lesson/*`은 `(tabs)` 밖에 있어 수업 화면에서는 탭바가 보이지 않는다. `teachtok`·`my`는 플레이스홀더이고, `DevSignOutButton`(__DEV__)은 `my`에 있다.
 
+## 수업 준비 (lesson)
+- 흐름: 홈 "수업 시작하기" → `lesson/subject`(과목 + 자료 업로드) → `lesson/student`(AI 학생 선택 + 저장) → `lesson/ready`(`lessonId` 파라미터). 단원 입력은 없고 `lesson/upload` 라우트는 subject에 합쳐졌다. ready/live/end/report는 플레이스홀더.
+- 화면 간 상태(과목, 자료 파일·메모, 선택한 학생)는 `app/lesson/_layout.tsx`의 `LessonSetupProvider`(`features/lesson/`)가 들고 있고, 수업은 student 화면의 마지막 단계에서 한 번에 만든다(`lessonService.createLesson`: lessons insert → lesson-materials 업로드 → lesson_materials insert, 실패하면 올린 파일과 lessons 행을 지우고 롤백).
+- 제한값(자료 1~5개, 개당 50MB, 메모 200자, 과목명 1~50자, 허용 형식 PDF/PNG/JPG)은 `features/lesson/constants.ts` 한 곳에 있고 서버 `db-schema.md`와 맞춘다. 저장 경로는 `{user_id}/{lesson_id}/{uuid}.{ext}`이며 원본 파일명은 `file_name`에만 쓴다. `processing_status`는 건드리지 않는다.
+- 과목 목록은 `subjectService.fetchSubjects`가 한 번 조회해 메모리에 두고 검색은 클라이언트에서 한다. AI 학생 카드 문구·난이도(고정값)는 `lesson/constants.ts`의 `STUDENT_CARD`, 캐러셀 순서는 `STUDENT_ORDER`(답답이 → 똑똑이 → 깐족이 → 초롱이).
+
 ## 인증·온보딩 흐름
 - `src/features/auth/AuthProvider.tsx`가 세션과 profile 상태(`profileState`: loading/none/ready/error)를 들고 있다. profiles 행이 있으면 온보딩 완료로 본다. 온보딩 완료 후에는 `refreshProfile()`을 호출한다.
 - 라우팅은 루트 `app/_layout.tsx`의 `Redirect` 한 곳에서만 결정한다 (`app/index.tsx`는 만들지 않는다).

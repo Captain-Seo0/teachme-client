@@ -1,5 +1,5 @@
-import { ScreenPlaceholder } from '@/components/ScreenPlaceholder';
+import { SubjectScreen } from '@/features/lesson/screens/SubjectScreen';
 
-export default function LessonSubjectScreen() {
-  return <ScreenPlaceholder title="lesson/subject" />;
+export default function LessonSubjectRoute() {
+  return <SubjectScreen />;
 }
