@@ -1,4 +1,4 @@
-import { forwardRef, useState, type ComponentRef } from 'react';
+import { forwardRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -29,6 +29,8 @@ type Props = Omit<TextInputProps, 'editable' | 'style'> & {
   clearable?: boolean;
   /** Error message. When set, the field and helper text switch to the error state. */
   error?: string;
+  /** Trailing element inside the field, e.g. a show/hide password toggle. */
+  rightAccessory?: ReactNode;
   disabled?: boolean;
   containerStyle?: StyleProp<ViewStyle>;
 };
@@ -41,6 +43,7 @@ export const TextInput = forwardRef<ComponentRef<typeof RNTextInput>, Props>(fun
     clearable = false,
     error,
     disabled = false,
+    rightAccessory,
     containerStyle,
     onFocus,
     onBlur,
@@ -105,6 +108,7 @@ export const TextInput = forwardRef<ComponentRef<typeof RNTextInput>, Props>(fun
             <View style={[styles.clearBar, { transform: [{ rotate: '-45deg' }] }]} />
           </Pressable>
         ) : null}
+        {rightAccessory}
       </View>
       {message ? (
         <View style={styles.helperRow}>

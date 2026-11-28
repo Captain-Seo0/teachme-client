@@ -40,6 +40,7 @@ React Native + Expo(expo-router, TypeScript) 클라이언트. 백엔드는 Supab
 - 라우팅은 루트 `app/_layout.tsx`의 `Redirect` 한 곳에서만 결정한다 (`app/index.tsx`는 만들지 않는다).
   - 세션 없음 → login / 세션 있음 + profile 없음 → `(onboarding)` profile → school → concern → welcome / profile 있음 → `(tabs)`
   - 네이티브 스플래시는 폰트·세션·profile 조회가 끝날 때까지 유지된다. profile이 있어도 `welcome`은 온보딩을 마치도록 막지 않는다.
+- 이메일 로그인/회원가입은 Figma "이메일 로그인"(16:235)·"이메일 회원가입 - 입력"(16:261)을 따르며 `features/auth/screens/EmailAuthScreen.tsx` 하나가 `mode`(login/signup)로 둘을 그린다. 레이아웃은 `OnboardingLayout`(진행 바 없이)을 재사용한다. 회원가입은 이메일·비밀번호(영문·숫자 포함, 8자 이상, `PasswordRules` 칩)·약관 동의(필수)만 받고 **이름 입력란은 없다**(활동명은 온보딩 1단계). 약관 "보기", 이메일/비밀번호 찾기는 이동할 화면이 없어 "준비 중" 알림만 띄운다. `TextInput`은 `rightAccessory`로 비밀번호 보기 토글(`PasswordToggle`)을 받는다.
 - 온보딩은 Figma "회원가입 1/4~4/4" 4단계다: 1 활동명(아바타 색/사진, 추천 닉네임), 2 학생 구분·학교·학년, 3 공부 고민, 4 환영. 진행 표시와 레이아웃은 `components/OnboardingLayout.tsx`.
 - 온보딩 중간 값은 `src/features/onboarding/OnboardingProvider.tsx`(메모리)에 두고, concern 단계에서 한 번만 저장한다. 순서는 (사진이 있으면) `avatars/{user_id}/avatar.jpg` 업로드 → profiles insert. 업로드가 실패해도 가입은 진행하고 `avatar_url`은 null로 둔다(welcome에 안내). 닉네임 중복(23505)이면 profile 단계로 돌려보낸다.
 - 학생 구분(`student_type`): 중학생·고등학생만 학년을 받고, 중학생은 중학교, 고등학생은 고등학교만 검색 결과에 보인다(클라이언트 필터). N수생·일반인은 학년과 학교가 선택/없음이라 `grade`, `school_*`를 null로 저장한다 — **서버 `profiles.grade`, `school_name`이 nullable이어야 한다**(db-schema.md 기준 아직 NOT NULL).
