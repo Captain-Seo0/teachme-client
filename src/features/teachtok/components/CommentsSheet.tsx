@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
+  Alert,
   FlatList,
   Image,
   KeyboardAvoidingView,
@@ -17,6 +18,9 @@ import { fontFamily, radius } from '@/theme';
 
 import { AVATAR_IMAGES, COMMENT_MAX_LENGTH } from '../constants';
 import { MOCK_COMMENTS } from '../mockFeed';
+import { confirmBlock } from '../moderation/confirmBlock';
+import { useBlockedIds } from '../moderation/moderationStore';
+import { ReportSheet } from '../moderation/ReportSheet';
 import type { FeedComment } from '../types';
 import { avatarIndexFor, relativeTime } from '../utils';
 import { GradientOverlay } from './GradientOverlay';
@@ -44,6 +48,26 @@ export function CommentsSheet({ visible, commentCount, onClose, onAdded }: Props
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState<FeedComment | null>(null);
+  const [reportTarget, setReportTarget] = useState<FeedComment | null>(null);
+  const blocked = useBlockedIds();
+
+  // Comments (and replies) from blocked users are hidden.
+  const visibleComments = useMemo(
+    () =>
+      comments
+        .filter((c) => !blocked.has(c.author.id))
+        .map((c) => ({ ...c, replies: c.replies.filter((r) => !blocked.has(r.author.id)) })),
+    [comments, blocked],
+  );
+
+  const openCommentMenu = useCallback((c: FeedComment) => {
+    if (c.author.id === 'me') return;
+    Alert.alert(`@${c.author.nickname}`, undefined, [
+      { text: '댓글 신고하기', onPress: () => setReportTarget(c) },
+      { text: '이 사용자 차단하기', style: 'destructive', onPress: () => confirmBlock(c.author.id, c.author.nickname) },
+      { text: '취소', style: 'cancel' },
+    ]);
+  }, []);
 
   const trimmed = text.trim();
   const canSend = trimmed.length > 0;
@@ -78,7 +102,7 @@ export function CommentsSheet({ visible, commentCount, onClose, onAdded }: Props
         const open = !!expanded[item.id];
         return (
           <View>
-            <CommentRow comment={item} onReply={() => setReplyTo(item)}>
+            <CommentRow comment={item} onReply={() => setReplyTo(item)} onLongPress={() => openCommentMenu(item)}>
               {item.replies.length > 0 ? (
                 <Pressable
                   accessibilityRole="button"
@@ -93,13 +117,19 @@ export function CommentsSheet({ visible, commentCount, onClose, onAdded }: Props
             </CommentRow>
             {open
               ? item.replies.map((r) => (
-                  <CommentRow key={r.id} comment={r} reply onReply={() => setReplyTo(item)} />
+                  <CommentRow
+                    key={r.id}
+                    comment={r}
+                    reply
+                    onReply={() => setReplyTo(item)}
+                    onLongPress={() => openCommentMenu(r)}
+                  />
                 ))
               : null}
           </View>
         );
       },
-    [expanded],
+    [expanded, openCommentMenu],
   );
 
   return (
@@ -117,7 +147,7 @@ export function CommentsSheet({ visible, commentCount, onClose, onAdded }: Props
             </View>
 
             <FlatList
-              data={comments}
+              data={visibleComments}
               keyExtractor={(c) => c.id}
               renderItem={renderItem}
               extraData={expanded}
@@ -156,6 +186,13 @@ export function CommentsSheet({ visible, commentCount, onClose, onAdded }: Props
             </View>
           </View>
         </KeyboardAvoidingView>
+        <ReportSheet
+          visible={reportTarget !== null}
+          target="comment"
+          targetId={reportTarget?.id ?? ''}
+          author={reportTarget ? reportTarget.author : undefined}
+          onClose={() => setReportTarget(null)}
+        />
       </View>
     </Modal>
   );
@@ -169,14 +206,15 @@ type RowProps = {
   comment: FeedComment;
   reply?: boolean;
   onReply: () => void;
+  onLongPress?: () => void;
   children?: React.ReactNode;
 };
 
-function CommentRow({ comment, reply = false, onReply, children }: RowProps) {
+function CommentRow({ comment, reply = false, onReply, onLongPress, children }: RowProps) {
   const avatar = AVATAR_IMAGES[avatarIndexFor(comment.author.id, AVATAR_IMAGES.length)];
   const size = reply ? 32 : 40;
   return (
-    <View style={[styles.row, reply && styles.replyRow]}>
+    <Pressable onLongPress={onLongPress} delayLongPress={350} style={[styles.row, reply && styles.replyRow]}>
       <Image source={avatar} style={{ width: size, height: size, borderRadius: radius.full }} />
       <View style={styles.rowBody}>
         <View style={styles.nameLine}>
@@ -196,7 +234,7 @@ function CommentRow({ comment, reply = false, onReply, children }: RowProps) {
           </Pressable>
         )}
       </View>
-    </View>
+    </Pressable>
   );
 }
 

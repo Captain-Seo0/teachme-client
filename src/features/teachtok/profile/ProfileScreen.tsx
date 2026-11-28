@@ -17,6 +17,10 @@ import {
   ShareBoxIcon,
 } from '../components/ProfileIcons';
 import { AVATAR_IMAGES } from '../constants';
+import { confirmBlock } from '../moderation/confirmBlock';
+import { unblockUser, useBlockedIds } from '../moderation/moderationStore';
+import { ReportSheet } from '../moderation/ReportSheet';
+import { UserMenu } from '../moderation/UserMenu';
 import { formatStat } from '../utils';
 import { getMockProfile, ME_ID } from './mockProfiles';
 import { useMyEdits } from './profileStore';
@@ -49,6 +53,18 @@ export default function ProfileScreen() {
   const [following, setFollowing] = useState(false);
   const [shorts, setShorts] = useState<ProfileShort[]>(profile.shorts);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const isBlocked = useBlockedIds().has(profile.id);
+
+  const onKebab = () => {
+    if (isMe) showComingSoon();
+    else setUserMenuOpen(true);
+  };
+  const toggleBlock = () => {
+    if (isBlocked) unblockUser(profile.id);
+    else confirmBlock(profile.id, profile.handle, () => setFollowing(false));
+  };
 
   const subjects = useMemo(() => {
     const counts = new Map<string, number>();
@@ -87,7 +103,7 @@ export default function ProfileScreen() {
               <PlusIcon />
             </Pressable>
           ) : null}
-          <Pressable accessibilityRole="button" accessibilityLabel="더보기" hitSlop={8} onPress={showComingSoon}>
+          <Pressable accessibilityRole="button" accessibilityLabel="더보기" hitSlop={8} onPress={onKebab}>
             <KebabIcon />
           </Pressable>
         </View>
@@ -117,7 +133,13 @@ export default function ProfileScreen() {
           <Stat value={profile.likes} label="받은 좋아요" />
         </View>
 
-        {isMe ? (
+        {isBlocked ? (
+          <View style={styles.blockedBox}>
+            <Text style={styles.blockedTitle}>차단한 사용자예요</Text>
+            <Text style={styles.blockedSub}>이 사용자의 영상과 댓글이 보이지 않아요.</Text>
+            <ActionButton label="차단 해제" onPress={toggleBlock} outline />
+          </View>
+        ) : isMe ? (
           <View style={styles.actions}>
             <ActionButton label="프로필 편집" onPress={() => router.push('/profile/edit')} />
             <ActionButton label="쇼츠 보관함" onPress={showComingSoon} />
@@ -138,7 +160,7 @@ export default function ProfileScreen() {
           </View>
         )}
 
-        {!isMe && profile.mutuals ? (
+        {!isMe && !isBlocked && profile.mutuals ? (
           <View style={styles.mutuals}>
             <View style={styles.mutualAvatars}>
               <Image source={AVATAR_IMAGES[3]} style={[styles.mutualAvatar, { marginRight: -8 }]} />
@@ -151,6 +173,8 @@ export default function ProfileScreen() {
           </View>
         ) : null}
 
+        {isBlocked ? null : (
+          <>
         <View style={styles.tabs}>
           <TabButton selected={tab === 'shorts'} label="쇼츠" onPress={() => setTab('shorts')} />
           <TabButton
@@ -199,9 +223,26 @@ export default function ProfileScreen() {
           // TODO(server): list of shortform_likes for this user (visible only to the owner).
           <Text style={styles.empty}>좋아요한 영상이 아직 없어요</Text>
         )}
+          </>
+        )}
       </ScrollView>
 
       <GradientOverlay position="bottom" height={104} from="rgba(15,26,19,0)" to="rgba(15,26,19,0.75)" />
+
+      <UserMenu
+        visible={userMenuOpen}
+        blocked={isBlocked}
+        onClose={() => setUserMenuOpen(false)}
+        onReport={() => setReporting(true)}
+        onToggleBlock={toggleBlock}
+      />
+      <ReportSheet
+        visible={reporting}
+        target="user"
+        targetId={profile.id}
+        author={{ id: profile.id, nickname: profile.handle }}
+        onClose={() => setReporting(false)}
+      />
 
       <ShortMenu
         anchor={menu ? { x: menu.x, y: menu.y } : null}
@@ -318,6 +359,9 @@ const styles = StyleSheet.create({
   followText: { fontFamily: fontFamily.body.bold, fontSize: 14, lineHeight: 20, color: '#FFFFFF' },
   actionText: { fontFamily: fontFamily.body.bold, fontSize: 14, lineHeight: 20, color: INK },
   shareButton: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  blockedBox: { alignItems: 'stretch', gap: 8, paddingVertical: 24 },
+  blockedTitle: { textAlign: 'center', fontFamily: fontFamily.body.bold, fontSize: 16, lineHeight: 22, color: INK },
+  blockedSub: { textAlign: 'center', marginBottom: 12, fontFamily: fontFamily.body.regular, fontSize: 12, lineHeight: 17, color: MUTED },
   mutuals: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   mutualAvatars: { flexDirection: 'row' },
   mutualAvatar: { width: 20, height: 20, borderRadius: radius.full },

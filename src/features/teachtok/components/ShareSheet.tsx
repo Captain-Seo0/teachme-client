@@ -1,5 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
+import { useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,6 +10,7 @@ import { fontFamily, radius } from '@/theme';
 import { AVATAR_IMAGES } from '../constants';
 import { MOCK_FRIENDS } from '../mockFeed';
 import type { FeedItem } from '../types';
+import { ReportSheet } from '../moderation/ReportSheet';
 import { avatarIndexFor } from '../utils';
 import {
   AppShareIcon,
@@ -59,11 +61,7 @@ export function ShareSheet({ visible, item, onClose, onSave }: Props) {
     Alert.alert('링크를 복사했어요');
   };
 
-  const report = () =>
-    Alert.alert('신고하기', '이 영상을 신고할까요?', [
-      { text: '취소', style: 'cancel' },
-      { text: '신고', style: 'destructive', onPress: showComingSoon }, // TODO(server): insert content_reports
-    ]);
+  const [reporting, setReporting] = useState(false);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
@@ -139,10 +137,17 @@ export function ShareSheet({ visible, item, onClose, onSave }: Props) {
                 icon={<SaveBoxIcon />}
               />
               <View style={styles.rowDivider} />
-              <ActionRow label="신고하기" danger onPress={report} icon={<FlagIcon />} />
+              <ActionRow label="신고하기" danger onPress={() => setReporting(true)} icon={<FlagIcon />} />
             </View>
           </View>
         </View>
+        <ReportSheet
+          visible={reporting}
+          target="shortform"
+          targetId={item.id}
+          author={item.author}
+          onClose={() => setReporting(false)}
+        />
       </View>
     </Modal>
   );

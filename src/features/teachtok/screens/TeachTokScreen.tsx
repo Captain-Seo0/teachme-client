@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +11,7 @@ import { FeedTabs } from '../components/FeedTabs';
 import { BackIcon } from '../components/TeachTokIcons';
 import { ACTIVE_VIEW_PERCENT } from '../constants';
 import { MOCK_FEED } from '../mockFeed';
+import { useBlockedIds } from '../moderation/moderationStore';
 import type { FeedItem, FeedTab } from '../types';
 
 // Source: Figma TOK-01 (node 4:4105), 375 x 812. Status bar 54, header row (back + title) at 66.66,
@@ -26,6 +27,9 @@ export default function TeachTokScreen() {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<FeedTab>('recommended');
   const [areaHeight, setAreaHeight] = useState(0);
+  const blocked = useBlockedIds();
+  // Videos from blocked users disappear from the feed. TODO(server): get_teachtok_feed already excludes them.
+  const feed = useMemo(() => MOCK_FEED.filter((i) => !blocked.has(i.author.id)), [blocked]);
   const [activeId, setActiveId] = useState<string | null>(MOCK_FEED[0]?.id ?? null);
 
   const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: { item: FeedItem }[] }) => {
@@ -49,7 +53,7 @@ export default function TeachTokScreen() {
       >
         {areaHeight > 0 ? (
           <FlatList
-            data={MOCK_FEED}
+            data={feed}
             keyExtractor={(item) => item.id}
             renderItem={renderItem}
             extraData={activeId}
