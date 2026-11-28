@@ -32,11 +32,21 @@ export const ILLUSTRATIONS = {
   teacher: require('../../../assets/images/teacher.png') as ImageSourcePropType,
   /** Full welcome graphic: chalkboard with "오늘부터 나도 선생님!" and three student faces baked in. */
   chalkboard: require('../../../assets/images/chalkboard.png') as ImageSourcePropType,
+  /** Wood floor texture of the home classroom (Figma 16:808 with its multiply tint already applied). */
+  classroomFloor: require('../../../assets/images/classroom-floor.png') as ImageSourcePropType,
+  /** AI student faces (head only, 447 x 447 = 149 @3x), transparent background. */
   students: {
     dapdapi: require('../../../assets/images/dapdapi.png') as ImageSourcePropType,
     chorongi: require('../../../assets/images/chorongi.png') as ImageSourcePropType,
     ttokttogi: require('../../../assets/images/ttokttogi.png') as ImageSourcePropType,
     kkanjogi: require('../../../assets/images/kkanjogi.png') as ImageSourcePropType,
+  } satisfies Record<AiStudent, ImageSourcePropType>,
+  /** AI students, head + body (471 x 858 = 157 x 286 @3x), transparent background. Used on the home classroom. */
+  studentsFull: {
+    dapdapi: require('../../../assets/images/dapdapi-full.png') as ImageSourcePropType,
+    chorongi: require('../../../assets/images/chorongi-full.png') as ImageSourcePropType,
+    ttokttogi: require('../../../assets/images/ttokttogi-full.png') as ImageSourcePropType,
+    kkanjogi: require('../../../assets/images/kkanjogi-full.png') as ImageSourcePropType,
   } satisfies Record<AiStudent, ImageSourcePropType>,
 };
 
