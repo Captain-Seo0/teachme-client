@@ -1,0 +1,68 @@
+import type { FeedItem } from './types';
+
+// TODO(server): replace with GET /functions/v1/api/feed once the endpoint exists (docs/api-spec.md).
+// Public sample clips are used only so the player can be tried on a phone.
+const SAMPLE = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample';
+
+export const MOCK_FEED: FeedItem[] = [
+  {
+    id: 'mock-1',
+    title: '광합성, 빛에너지가 포도당이 되는 과정',
+    video_url: `${SAMPLE}/ForBiggerBlazes.mp4`,
+    duration_sec: 15,
+    ai_generated: true,
+    subject_name: '과학',
+    unit_name: '광합성',
+    ai_student: { key: 'chorongi', name: '초롱이' },
+    author: { id: 'u1', nickname: 'teachme12', avatar_key: 'mint' },
+    like_count: 293,
+    comment_count: 32,
+    viewer: { liked: false, saved: false, following: false },
+    hashtags: ['과학', '광합성', '중3'],
+  },
+  {
+    id: 'mock-2',
+    title: '임진왜란이 조선에 남긴 것',
+    video_url: `${SAMPLE}/ForBiggerEscapes.mp4`,
+    duration_sec: 15,
+    ai_generated: true,
+    subject_name: '한국사',
+    unit_name: '임진왜란',
+    ai_student: { key: 'dapdapi', name: '답답이' },
+    author: { id: 'u2', nickname: 'history_king', avatar_key: 'peach' },
+    like_count: 1204,
+    comment_count: 87,
+    viewer: { liked: true, saved: false, following: true },
+    hashtags: ['한국사', '임진왜란', '고1'],
+  },
+  {
+    id: 'mock-3',
+    title: '이차방정식 근의 공식 유도하기',
+    video_url: `${SAMPLE}/ForBiggerFun.mp4`,
+    duration_sec: 60,
+    ai_generated: true,
+    subject_name: '수학',
+    unit_name: '이차방정식',
+    ai_student: { key: 'kkanjogi', name: '깐족이' },
+    author: { id: 'u3', nickname: 'mathmate', avatar_key: 'sky' },
+    like_count: 58,
+    comment_count: 4,
+    viewer: { liked: false, saved: true, following: false },
+    hashtags: ['수학', '이차방정식', '중3'],
+  },
+  {
+    id: 'mock-4',
+    title: '영상 없는 카드 (video_url null 상태 확인용)',
+    video_url: null,
+    duration_sec: 45,
+    ai_generated: false,
+    subject_name: '영어',
+    unit_name: '현재완료',
+    ai_student: { key: 'ttokttogi', name: '똑똑이' },
+    author: { id: 'u4', nickname: 'eng_note', avatar_key: 'lemon' },
+    like_count: 0,
+    comment_count: 0,
+    viewer: { liked: false, saved: false, following: false },
+    hashtags: ['영어', '현재완료'],
+  },
+];
