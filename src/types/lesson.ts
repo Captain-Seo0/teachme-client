@@ -142,3 +142,22 @@ export type MaterialChunk = {
   chunk_index: number;
   content: string;
 };
+
+export type ShortformStatus = 'selecting' | 'rendering' | 'ready' | 'failed';
+
+/** One highlight short-form of a lesson (`shorts` Edge Function). */
+export type ShortformInfo = {
+  id: string;
+  lesson_id: string;
+  status: ShortformStatus;
+  title: string;
+  duration_sec: number | null;
+  error_code?: string | null;
+  published_at?: string | null;
+};
+
+/** `POST /shorts` (202). */
+export type CreateShortResponse = { shortform: ShortformInfo; poll_after_ms: number };
+
+/** `GET /shorts?lesson_id=`. `shortform` is null until one is requested. */
+export type ShortStatusResponse = { shortform: ShortformInfo | null };
