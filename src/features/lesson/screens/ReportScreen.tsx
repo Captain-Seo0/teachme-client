@@ -1,4 +1,4 @@
-import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -74,7 +74,6 @@ export function ReportView({ report, onHome, onMakeShorts }: { report: LessonRep
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <Stack.Screen options={{ gestureEnabled: false }} />
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.h1}>AI 분석 리포트</Text>
         <Text style={styles.unit}>{[report.unit_title, report.subject_name].filter(Boolean).join(' · ')}</Text>

@@ -1,4 +1,4 @@
-import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, BackHandler, StyleSheet, Text, View } from 'react-native';
 
@@ -85,7 +85,6 @@ export function EndScreen() {
 
   return (
     <View style={styles.root}>
-      <Stack.Screen options={{ gestureEnabled: false }} />
       <Text style={styles.heading}>수업 종료!</Text>
       <Animated.View style={[styles.check, { transform: [{ scale }] }]}>
         <CheckIcon size={72} />

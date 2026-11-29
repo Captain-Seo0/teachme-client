@@ -1,5 +1,5 @@
 import { requestRecordingPermissionsAsync } from 'expo-audio';
-import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, BackHandler, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -154,7 +154,6 @@ export function ReadyScreen() {
 
   return (
     <View style={styles.root}>
-      <Stack.Screen options={{ gestureEnabled: false }} />
       {/* The live screen underneath, as in the design */}
       <ClassroomStage student={student} top={stageTop} />
       <LessonHeader title={formatLessonTitle(new Date(), data.lesson.subject_name)} elapsed={0} />

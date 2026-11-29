@@ -6,7 +6,13 @@ import { LessonSetupProvider } from '@/features/lesson/LessonSetupProvider';
 export default function LessonLayout() {
   return (
     <LessonSetupProvider>
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ headerShown: false }}>
+        {/* Set here (not inside the screens) so the iOS swipe-back is off from the first frame, even while loading.
+            live keeps its own setting in LiveScreen. */}
+        <Stack.Screen name="ready" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="end" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="report" options={{ gestureEnabled: false }} />
+      </Stack>
     </LessonSetupProvider>
   );
 }
