@@ -40,7 +40,11 @@ React Native + Expo(expo-router, TypeScript) 클라이언트. 백엔드는 Supab
 - 칠판(`ExamBoard`)은 시험 일정 기능이 없어 빈 상태("시험 일정을 등록해 주세요")만 보여준다. 메뉴·알림·칠판은 `home/comingSoon.ts`의 "준비 중이에요" 알림만 띄운다(다른 팀원이 화면 제작 예정).
 - 교실 바닥은 `ILLUSTRATIONS.classroomFloor`(`assets/images/classroom-floor.png`, Figma 16:808에 multiply 틴트를 적용한 626px 텍스처)를 `resizeMode="cover"`로 깐다. 학생은 `ILLUSTRATIONS.students`(얼굴, 온보딩 카드)와 `ILLUSTRATIONS.studentsFull`(머리+몸통, 홈)을 구분해 쓴다. 두 PNG는 Figma 캐릭터모음(16:1576)에서 3x로 만든 투명 배경 원본이다.
 - 하단 알약 탭바는 `home/components/HomeTabBar.tsx`이며 `app/(tabs)/_layout.tsx`가 `tabBar`로 꽂는다(`expo-router/tabs`의 `BottomTabBarProps`). 탭 이름 `index`/`teachtok`/`my`에 맞춰 `TABS`를 늘린다. 탭바는 화면 위에 떠 있으므로(absolute) 새 탭 화면은 `tabBarClearance(insets.bottom)`만큼 아래를 비워야 한다.
-- `lesson/*`은 `(tabs)` 밖에 있어 수업 화면에서는 탭바가 보이지 않는다. `teachtok`·`my`는 플레이스홀더이고, `DevSignOutButton`(__DEV__)은 `my`에 있다.
+- `lesson/*`은 `(tabs)` 밖에 있어 수업 화면에서는 탭바가 보이지 않는다. `teachtok`은 플레이스홀더다.
+
+## 마이 (my)
+- `app/(tabs)/my.tsx`는 `features/my/screens/MyScreen.tsx`를 re-export만 한다. Figma 마이페이지(16:1299)를 따르며 프로필 카드·통계 카드·최근 공부 3개·설정·로그아웃으로 구성된다. @핸들은 서버 컬럼이 없어 그리지 않고, 설정 항목·전체보기·프로필 chevron은 `showComingSoon`만 띄운다. 로그아웃은 확인 Alert 후 `useAuth().signOut()`.
+- 데이터는 `myService.ts`가 `lessons`(status='ended') + 임베드된 `lesson_reports`를 한 번 읽고(RLS), 팔로워 수만 RPC `get_teachtok_profile`의 `follower_count`로 가져온다(실패해도 페이지는 유지). 모든 계산은 `stats.ts`의 순수 함수: 총 시간(`duration_sec` 합), 완강(ended 개수), 평균 이해도(done 리포트의 `understanding` 반올림 평균), 연속 수업(KST 날짜 기준, 오늘 없으면 어제부터), **메운 개념 구멍 = done 리포트 `concept_results`에서 `status==='correct'` 개수(`countFilledGaps` 한 곳, 정의가 바뀌면 이 함수만 고친다)**. 탭에 포커스가 올 때마다 `useMyPage`(useFocusEffect)가 다시 읽는다.
 
 ## 수업 준비 (lesson)
 - 흐름: 홈 "수업 시작하기" → `lesson/subject`(과목 + 자료 업로드) → `lesson/student`(AI 학생 선택 + 저장) → `lesson/ready`(`lessonId` 파라미터). 단원 입력은 없고 `lesson/upload` 라우트는 subject에 합쳐졌다. ready/live/end/report는 플레이스홀더.
