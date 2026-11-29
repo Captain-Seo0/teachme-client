@@ -110,6 +110,7 @@ export function EmailAuthScreen({ mode }: { mode: Mode }) {
     <OnboardingLayout
       title={c.title}
       subtitle={c.subtitle}
+      scrollToEndOnKeyboard
       onBack={goBack}
       cta={{ label: c.submit, onPress: submit, loading: submitting }}
     >

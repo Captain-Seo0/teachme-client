@@ -1,5 +1,15 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, type ReactNode } from 'react';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
@@ -20,6 +30,11 @@ type Props = {
   subtitle?: string;
   /** Vertically centers the content instead of starting under the title. */
   centerContent?: boolean;
+  /**
+   * While the keyboard is up, keep the bottom of the content (e.g. a terms row right above the CTA) in view.
+   * Off by default: screens whose first field is at the top should stay where they are.
+   */
+  scrollToEndOnKeyboard?: boolean;
   /** Omit to hide the back button. */
   onBack?: () => void;
   cta: { label: string; onPress: () => void; disabled?: boolean; loading?: boolean };
@@ -31,10 +46,30 @@ export function OnboardingLayout({
   title,
   subtitle,
   centerContent = false,
+  scrollToEndOnKeyboard = false,
   onBack,
   cta,
   children,
 }: Props) {
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const keyboardUp = useRef(false);
+
+  useEffect(() => {
+    if (!scrollToEndOnKeyboard) return;
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => {
+      keyboardUp.current = true;
+      scrollRef.current?.scrollToEnd({ animated: true });
+    });
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => {
+      keyboardUp.current = false;
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [scrollToEndOnKeyboard]);
+
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -68,7 +103,12 @@ export function OnboardingLayout({
         </View>
 
         <ScrollView
+          ref={scrollRef}
           style={styles.flex}
+          // The viewport shrinks once the keyboard avoidance has applied; scroll again then.
+          onLayout={() => {
+            if (keyboardUp.current) scrollRef.current?.scrollToEnd({ animated: true });
+          }}
           contentContainerStyle={[styles.content, centerContent && styles.contentCentered]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
