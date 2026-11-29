@@ -12,6 +12,7 @@ import type { LessonReport, ReportQuestion } from '@/types/lesson';
 import { formatDuration, formatLessonTitle } from '../live/format';
 import { PlayIcon, SmallXIcon } from '../live/LiveIcons';
 import { fetchReport, SessionServiceError } from '../sessionService';
+import { useLockSwipeBack } from '../useLockSwipeBack';
 
 // Source: Figma "수업 종료 - 카드형" (AI 분석 리포트). REQ-44 요약, REQ-46 질문 타임라인
 // (막힌 질문 빨간 칸, 누르면 그때 내 설명), REQ-48 부족한 개념, REQ-50 하이라이트 숏폼 버튼.
@@ -19,6 +20,7 @@ const AVATAR = 88;
 const PILL_HEIGHT = 44;
 
 export function ReportScreen() {
+  useLockSwipeBack();
   const router = useRouter();
   const { lessonId } = useLocalSearchParams<{ lessonId: string }>();
   const [report, setReport] = useState<LessonReport | null>(null);

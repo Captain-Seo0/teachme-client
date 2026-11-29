@@ -25,6 +25,7 @@ import {
   type LessonForSession,
   type SessionMaterial,
 } from '../sessionService';
+import { useLockSwipeBack } from '../useLockSwipeBack';
 
 // Source: Figma "수업 진행중" (READY). The live classroom is dimmed under a dark layer with
 // "수업을 시작합니다", the guide text, a green READY and a big 5 → 1 count. When it ends the
@@ -42,6 +43,7 @@ const isReading = (m: SessionMaterial) => m.processing_status === 'pending' || m
 const COUNT_SIZE = 132;
 
 export function ReadyScreen() {
+  useLockSwipeBack();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { lessonId } = useLocalSearchParams<{ lessonId: string }>();
@@ -104,6 +106,11 @@ export function ReadyScreen() {
     if (goingHome.current) return; // went home while the mic permission prompt was open
     router.replace({ pathname: '/lesson/live', params: { lessonId, mic: granted ? '1' : '0' } });
   }
+
+  // Closed by any route (swipe, back, unmount): a pending mic-permission prompt must not open live afterwards.
+  useEffect(() => () => {
+    goingHome.current = true;
+  }, []);
 
   // Back (Android) goes home instead of returning to the setup screens; `goingHome` stops a pending goLive.
   useEffect(() => {
