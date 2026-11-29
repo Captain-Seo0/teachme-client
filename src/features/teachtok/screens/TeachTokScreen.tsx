@@ -13,6 +13,7 @@ import { ACTIVE_VIEW_PERCENT } from '../constants';
 import { fetchFeed } from '../api';
 import { loadBlockedIds, useBlockedIds } from '../moderation/moderationStore';
 import type { FeedItem, FeedTab } from '../types';
+import { usePlaybackAllowed } from '../usePlaybackAllowed';
 
 // Source: Figma TOK-01 (node 4:4105), 375 x 812. Status bar 54, header row (back + title) at 66.66,
 // tabs at 99, video area 690 high, floating tab bar below it. Data is mocked until the feed endpoint exists.
@@ -28,6 +29,7 @@ export default function TeachTokScreen() {
   const [tab, setTab] = useState<FeedTab>('recommended');
   const [areaHeight, setAreaHeight] = useState(0);
   const blocked = useBlockedIds();
+  const playbackAllowed = usePlaybackAllowed();
   // One loaded page list per tab; `page.tab !== tab` means the new tab is still loading.
   const [page, setPage] = useState<{ tab: FeedTab; items: FeedItem[]; nextOffset: number | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,8 +90,10 @@ export default function TeachTokScreen() {
   }, []);
 
   const renderItem = useCallback(
-    ({ item }: { item: FeedItem }) => <FeedItemView item={item} height={areaHeight} active={item.id === activeId} />,
-    [areaHeight, activeId],
+    ({ item }: { item: FeedItem }) => (
+      <FeedItemView item={item} height={areaHeight} active={playbackAllowed && item.id === activeId} />
+    ),
+    [areaHeight, activeId, playbackAllowed],
   );
 
   const bottomSpace = tabBarClearance(insets.bottom) + VIDEO_TO_TAB_BAR_GAP;
@@ -106,7 +110,7 @@ export default function TeachTokScreen() {
             data={feed}
             keyExtractor={(item) => item.id}
             renderItem={renderItem}
-            extraData={activeId}
+            extraData={`${activeId}:${playbackAllowed}`}
             pagingEnabled
             decelerationRate="fast"
             showsVerticalScrollIndicator={false}
