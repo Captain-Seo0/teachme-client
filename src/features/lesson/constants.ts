@@ -5,7 +5,7 @@ import type { MaterialMime } from '@/types/lesson';
 export const LESSON_MATERIALS_BUCKET = 'lesson-materials';
 export const MIN_MATERIALS = 1;
 export const MAX_MATERIALS = 5;
-export const MAX_MATERIAL_MB = 50;
+export const MAX_MATERIAL_MB = 32;
 export const MAX_MATERIAL_BYTES = MAX_MATERIAL_MB * 1024 * 1024;
 /** Files above this size get a "this may take a while" hint while uploading. */
 export const LARGE_MATERIAL_BYTES = 10 * 1024 * 1024;
