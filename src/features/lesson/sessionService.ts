@@ -1,4 +1,4 @@
-import { ApiError, callFunction } from '@/lib/api';
+import { ApiError, callFunction, callFunctionForm } from '@/lib/api';
 import { LESSON_MATERIALS_BUCKET } from '@/features/lesson/constants';
 import { supabase } from '@/lib/supabase';
 import type {
@@ -117,7 +117,7 @@ export async function sendTurn(lessonId: string, chunk: SpeechChunk): Promise<{ 
   form.append('start_sec', String(chunk.startSec));
   form.append('end_sec', String(chunk.endSec));
   try {
-    return await callFunction<{ transcript: string; event: SessionEvent }, FormData>('sessions/turn', form);
+    return await callFunctionForm<{ transcript: string; event: SessionEvent }>('sessions/turn', form);
   } catch (e) {
     throw toServiceError(e, 'AI 학생에게 전달하지 못했어요.');
   }
