@@ -21,6 +21,22 @@ const POLL_MS = 150;
 const NO_METERING_AFTER_MS = 3000;
 const FIXED_CHUNK_MS = 8000;
 
+/**
+ * Voice range inside the chunk's audio file, from the metering polls. The level is sampled every POLL_MS,
+ * so the start moves one poll earlier and the end one poll later. Null when there was no metering or no voice.
+ */
+function speechRange(s: {
+  metering: boolean | null;
+  firstVoiceAt: number;
+  lastVoiceAt: number;
+  chunkStartedAt: number;
+}): { startMs: number; endMs: number } | null {
+  if (s.metering !== true || !s.firstVoiceAt || s.lastVoiceAt < s.firstVoiceAt) return null;
+  const startMs = Math.max(0, s.firstVoiceAt - s.chunkStartedAt - POLL_MS);
+  const endMs = s.lastVoiceAt - s.chunkStartedAt + POLL_MS;
+  return endMs > startMs ? { startMs, endMs } : null;
+}
+
 type Options = {
   enabled: boolean;
   /** Lesson clock in seconds (chunk start/end are stored on the server). */
@@ -38,6 +54,8 @@ export function useSpeechChunker({ enabled, getElapsedSec, onChunk }: Options) {
     chunkStartSec: 0,
     chunkStartedAt: 0,
     lastVoiceAt: 0,
+    /** First poll above VOICE_DB in the current chunk (0 = none yet). */
+    firstVoiceAt: 0,
     hadVoice: false,
     /** Time above VOICE_DB in the current chunk (see MIN_VOICED_MS). */
     voicedMs: 0,
@@ -63,6 +81,7 @@ export function useSpeechChunker({ enabled, getElapsedSec, onChunk }: Options) {
     s.chunkStartSec = callbacks.current.getElapsedSec();
     s.chunkStartedAt = Date.now();
     s.lastVoiceAt = 0;
+    s.firstVoiceAt = 0;
     s.hadVoice = false;
     s.voicedMs = 0;
     s.lastTickAt = Date.now();
@@ -73,9 +92,18 @@ export function useSpeechChunker({ enabled, getElapsedSec, onChunk }: Options) {
       const s = state.current;
       const endSec = callbacks.current.getElapsedSec();
       const startSec = s.chunkStartSec;
+      const speech = speechRange(s);
       await recorder.stop();
       const uri = recorder.uri;
-      if (send && uri) callbacks.current.onChunk({ uri, startSec, endSec: Math.max(startSec, endSec) });
+      if (send && uri) {
+        callbacks.current.onChunk({
+          uri,
+          startSec,
+          endSec: Math.max(startSec, endSec),
+          speechStartMs: speech?.startMs ?? null,
+          speechEndMs: speech?.endMs ?? null,
+        });
+      }
       if (restart && s.running) await begin();
     },
     [recorder, begin],
@@ -113,6 +141,7 @@ export function useSpeechChunker({ enabled, getElapsedSec, onChunk }: Options) {
 
           if ((status.metering ?? -160) > VOICE_DB) {
             s.hadVoice = true;
+            if (!s.firstVoiceAt) s.firstVoiceAt = now;
             s.lastVoiceAt = now;
             s.voicedMs += tickMs;
           }
