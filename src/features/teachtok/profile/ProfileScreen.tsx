@@ -1,8 +1,9 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAuth } from '@/features/auth/AuthProvider';
 import { showComingSoon } from '@/features/home/comingSoon';
 import { colors, fontFamily, layout, radius } from '@/theme';
 
@@ -16,18 +17,26 @@ import {
   PlusIcon,
   ShareBoxIcon,
 } from '../components/ProfileIcons';
-import { setFollowing as saveFollowing } from '../api';
+import {
+  deleteShort,
+  fetchLikedShorts,
+  fetchProfile,
+  setFollowing as saveFollowing,
+  setShortPinned,
+  setShortPrivate,
+  USE_MOCK,
+} from '../api';
 import { AVATAR_IMAGES } from '../constants';
 import { confirmBlock } from '../moderation/confirmBlock';
 import { unblockUser, useBlockedIds } from '../moderation/moderationStore';
 import { ReportSheet } from '../moderation/ReportSheet';
 import { UserMenu } from '../moderation/UserMenu';
 import { formatStat } from '../utils';
-import { getMockProfile, ME_ID } from './mockProfiles';
+import { ME_ID } from './mockProfiles';
 import { useMyEdits } from './profileStore';
 import { ShortCard } from './ShortCard';
 import { ShortMenu } from './ShortMenu';
-import type { ProfileShort } from './types';
+import type { ProfileData, ProfileShort } from './types';
 
 // Source: Figma TOK profile (me 4:4974 / other 4:5149), 375 x 812.
 const GRID_GAP = 4;
@@ -39,19 +48,88 @@ const ALL = '전체';
 
 type Tab = 'shorts' | 'likes';
 
+/** Loads the profile (server, or mock data), then renders it. */
 export default function ProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const { userId } = useLocalSearchParams<{ userId: string }>();
-  const isMe = userId === ME_ID;
+  const { session } = useAuth();
+  const myId = session?.user.id ?? null;
+  // "me" is the route used by the MY tab; a feed link to my own video carries my real id.
+  const isMe = userId === ME_ID || (myId !== null && userId === myId);
+  const targetId = isMe ? (USE_MOCK ? ME_ID : (myId ?? ME_ID)) : (userId ?? ME_ID);
+
+  const [data, setData] = useState<ProfileData | null | undefined>(undefined);
+  const [version, setVersion] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  // Reloads whenever the screen regains focus (e.g. after editing the profile).
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      fetchProfile(targetId).then(
+        (d) => {
+          if (cancelled) return;
+          setError(null);
+          setData(d);
+          setVersion((v) => v + 1);
+        },
+        (e: unknown) => {
+          if (!cancelled) setError(e instanceof Error ? e.message : '프로필을 불러오지 못했어요.');
+        },
+      );
+      return () => {
+        cancelled = true;
+      };
+    }, [targetId]),
+  );
+
+  if (data) return <ProfileView key={`${data.id}-${version}`} initial={data} isMe={isMe} />;
+
+  return (
+    <View style={styles.root}>
+      <View style={[styles.header, { marginTop: insets.top + 4 }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="뒤로" hitSlop={8} onPress={() => router.back()}>
+          <BackIcon />
+        </Pressable>
+      </View>
+      <View style={styles.status}>
+        {error ? (
+          <>
+            <Text style={styles.blockedSub}>{error}</Text>
+            <ActionButton
+              label="다시 시도"
+              outline
+              onPress={() => {
+                setError(null);
+                setVersion((v) => v + 1);
+                fetchProfile(targetId).then(setData, (e: unknown) =>
+                  setError(e instanceof Error ? e.message : '프로필을 불러오지 못했어요.'),
+                );
+              }}
+            />
+          </>
+        ) : data === null ? (
+          <Text style={styles.blockedTitle}>찾을 수 없는 사용자예요</Text>
+        ) : (
+          <ActivityIndicator color={INK} />
+        )}
+      </View>
+    </View>
+  );
+}
+
+function ProfileView({ initial, isMe }: { initial: ProfileData; isMe: boolean }) {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const edits = useMyEdits();
-  const base = useMemo(() => getMockProfile(userId ?? ME_ID), [userId]);
-  const profile = isMe ? { ...base, handle: edits.handle, nickname: edits.nickname, avatar_index: edits.avatar_index } : base;
+  // Locally edited handle / avatar only apply to the mock "me"; real data comes from the server.
+  const profile = isMe && USE_MOCK ? { ...initial, handle: edits.handle, nickname: edits.nickname, avatar_index: edits.avatar_index } : initial;
 
   const [tab, setTab] = useState<Tab>('shorts');
   const [subject, setSubject] = useState(ALL);
-  const [following, setFollowing] = useState(false);
+  const [following, setFollowing] = useState(initial.viewer_following ?? false);
   const [shorts, setShorts] = useState<ProfileShort[]>(profile.shorts);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -92,14 +170,59 @@ export default function ProfileScreen() {
   }, [shorts, subject, tab]);
 
   const cardWidth = (width - layout.screenMargin * 2 - GRID_GAP * 2) / 3;
-  const followerCount = profile.followers + (following ? 1 : 0);
+  // Server counts already include the viewer's existing follow, so only the change is added.
+  const followerCount = profile.followers + (following ? 1 : 0) - (initial.viewer_following ? 1 : 0);
 
   const share = () =>
     Share.share({ message: `티치미 @${profile.handle}` }).catch(() => undefined);
 
-  const togglePin = (id: string) =>
-    setShorts((list) => list.map((s) => (s.id === id ? { ...s, pinned: !s.pinned } : s)));
-  const remove = (id: string) => setShorts((list) => list.filter((s) => s.id !== id));
+  const fail = (title: string) => (e: unknown) =>
+    Alert.alert(title, e instanceof Error ? e.message : '잠시 후 다시 시도해 주세요.');
+
+  // Optimistic: change the card first, undo when the server refuses.
+  const patchShort = (id: string, patch: Partial<ProfileShort>) =>
+    setShorts((list) => list.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+
+  const togglePin = (id: string) => {
+    const cur = shorts.find((s) => s.id === id);
+    if (!cur) return;
+    const next = !cur.pinned;
+    patchShort(id, { pinned: next });
+    setShortPinned(id, next).catch((e: unknown) => {
+      patchShort(id, { pinned: !next });
+      fail('고정하지 못했어요')(e);
+    });
+  };
+  const toggleVisibility = (id: string) => {
+    const cur = shorts.find((s) => s.id === id);
+    if (!cur) return;
+    const next = !cur.is_private;
+    patchShort(id, { is_private: next });
+    setShortPrivate(id, next).catch((e: unknown) => {
+      patchShort(id, { is_private: !next });
+      fail('공개 범위를 바꾸지 못했어요')(e);
+    });
+  };
+  const remove = (id: string) => {
+    const before = shorts;
+    setShorts((list) => list.filter((s) => s.id !== id));
+    deleteShort(id).catch((e: unknown) => {
+      setShorts(before);
+      fail('삭제하지 못했어요')(e);
+    });
+  };
+
+  // Liked videos are loaded the first time the tab opens (own profile only).
+  const [liked, setLiked] = useState<ProfileShort[] | null>(USE_MOCK ? [] : null);
+  const openTab = (next: Tab) => {
+    setTab(next);
+    if (next === 'likes' && isMe && liked === null) {
+      fetchLikedShorts().then(setLiked, (e: unknown) => {
+        setLiked([]);
+        fail('좋아요한 영상을 불러오지 못했어요')(e);
+      });
+    }
+  };
 
   return (
     <View style={styles.root}>
@@ -181,7 +304,7 @@ export default function ProfileScreen() {
             </View>
             <Text style={styles.mutualText}>
               <Text style={styles.mutualNames}>{profile.mutuals.names}</Text>
-              {` 외 ${profile.mutuals.extra}명이 팔로우해요`}
+              {profile.mutuals.extra > 0 ? ` 외 ${profile.mutuals.extra}명이 팔로우해요` : '이 팔로우해요'}
             </Text>
           </View>
         ) : null}
@@ -189,12 +312,12 @@ export default function ProfileScreen() {
         {isBlocked ? null : (
           <>
         <View style={styles.tabs}>
-          <TabButton selected={tab === 'shorts'} label="쇼츠" onPress={() => setTab('shorts')} />
+          <TabButton selected={tab === 'shorts'} label="쇼츠" onPress={() => openTab('shorts')} />
           <TabButton
             selected={tab === 'likes'}
             label="좋아요"
             icon={<HeartOutlineIcon />}
-            onPress={() => setTab('likes')}
+            onPress={() => openTab('likes')}
           />
         </View>
 
@@ -233,8 +356,12 @@ export default function ProfileScreen() {
             {visible.length === 0 ? <Text style={styles.empty}>아직 올린 쇼츠가 없어요</Text> : null}
           </>
         ) : (
-          // TODO(server): list of shortform_likes for this user (visible only to the owner).
-          <Text style={styles.empty}>좋아요한 영상이 아직 없어요</Text>
+          <LikedGrid
+            isMe={isMe}
+            items={liked}
+            cardWidth={cardWidth}
+            onOpen={() => router.navigate('/teachtok')}
+          />
         )}
           </>
         )}
@@ -261,8 +388,34 @@ export default function ProfileScreen() {
         anchor={menu ? { x: menu.x, y: menu.y } : null}
         onClose={() => setMenu(null)}
         onTogglePin={() => menu && togglePin(menu.id)}
+        onToggleVisibility={() => menu && toggleVisibility(menu.id)}
         onDelete={() => menu && remove(menu.id)}
+        pinned={!!shorts.find((s) => s.id === menu?.id)?.pinned}
+        isPrivate={!!shorts.find((s) => s.id === menu?.id)?.is_private}
       />
+    </View>
+  );
+}
+
+function LikedGrid({
+  isMe,
+  items,
+  cardWidth,
+  onOpen,
+}: {
+  isMe: boolean;
+  items: ProfileShort[] | null;
+  cardWidth: number;
+  onOpen: () => void;
+}) {
+  if (!isMe) return <Text style={styles.empty}>좋아요한 영상은 본인만 볼 수 있어요</Text>;
+  if (items === null) return <ActivityIndicator color={INK} style={{ marginTop: 32 }} />;
+  if (items.length === 0) return <Text style={styles.empty}>좋아요한 영상이 아직 없어요</Text>;
+  return (
+    <View style={styles.grid}>
+      {items.map((item) => (
+        <ShortCard key={item.id} item={item} width={cardWidth} onPress={onOpen} />
+      ))}
     </View>
   );
 }
@@ -372,6 +525,7 @@ const styles = StyleSheet.create({
   followText: { fontFamily: fontFamily.body.bold, fontSize: 14, lineHeight: 20, color: '#FFFFFF' },
   actionText: { fontFamily: fontFamily.body.bold, fontSize: 14, lineHeight: 20, color: INK },
   shareButton: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  status: { flex: 1, alignItems: 'stretch', justifyContent: 'center', gap: 8, paddingHorizontal: layout.screenMargin },
   blockedBox: { alignItems: 'stretch', gap: 8, paddingVertical: 24 },
   blockedTitle: { textAlign: 'center', fontFamily: fontFamily.body.bold, fontSize: 16, lineHeight: 22, color: INK },
   blockedSub: { textAlign: 'center', marginBottom: 12, fontFamily: fontFamily.body.regular, fontSize: 12, lineHeight: 17, color: MUTED },

@@ -10,14 +10,17 @@ type Props = {
   anchor: { x: number; y: number } | null;
   onClose: () => void;
   onTogglePin: () => void;
+  onToggleVisibility: () => void;
   onDelete: () => void;
+  pinned: boolean;
+  isPrivate: boolean;
 };
 
 // Source: Figma "쇼츠 관리 메뉴" (node 4:5127): 176 wide white card, radius 16.
 const MENU_WIDTH = 176;
 const MENU_HEIGHT = 190;
 
-export function ShortMenu({ anchor, onClose, onTogglePin, onDelete }: Props) {
+export function ShortMenu({ anchor, onClose, onTogglePin, onToggleVisibility, onDelete, pinned, isPrivate }: Props) {
   const { width, height } = useWindowDimensions();
   if (!anchor) return null;
 
@@ -40,8 +43,13 @@ export function ShortMenu({ anchor, onClose, onTogglePin, onDelete }: Props) {
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="메뉴 닫기" />
       <View style={[styles.menu, { left, top }]}>
         <Item icon={<MenuEditIcon />} label="수정하기" onPress={run(showComingSoon)} />
-        <Item icon={<MenuGlobeIcon />} label="공개 범위" value="전체 공개" onPress={run(showComingSoon)} />
-        <Item icon={<MenuPinIcon />} label="맨 위에 고정" onPress={run(onTogglePin)} />
+        <Item
+          icon={<MenuGlobeIcon />}
+          label="공개 범위"
+          value={isPrivate ? '나만 보기' : '전체 공개'}
+          onPress={run(onToggleVisibility)}
+        />
+        <Item icon={<MenuPinIcon />} label={pinned ? '고정 해제' : '맨 위에 고정'} onPress={run(onTogglePin)} />
         <View style={styles.divider} />
         <Item icon={<MenuTrashIcon />} label="삭제하기" danger onPress={run(confirmDelete)} />
       </View>

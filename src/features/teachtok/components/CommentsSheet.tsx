@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -14,9 +14,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAuth } from '@/features/auth/AuthProvider';
 import { fontFamily, radius } from '@/theme';
 
 import { AVATAR_IMAGES, COMMENT_MAX_LENGTH } from '../constants';
+import { fetchComments, postComment, USE_MOCK } from '../api';
 import { MOCK_COMMENTS } from '../mockFeed';
 import { confirmBlock } from '../moderation/confirmBlock';
 import { useBlockedIds } from '../moderation/moderationStore';
@@ -28,6 +30,7 @@ import { CloseSmIcon, ReplyArrowIcon, ReplyChevronIcon, ReplyDotIcon, SendIcon }
 
 type Props = {
   visible: boolean;
+  shortformId: string;
   commentCount: number;
   onClose: () => void;
   /** Called after a comment or reply is added, so the feed can bump its counter. */
@@ -41,10 +44,14 @@ const SHEET_BG = '#F7F8F8';
 const INK = '#1B2620';
 const MUTED = '#5E6B63';
 
-export function CommentsSheet({ visible, commentCount, onClose, onAdded }: Props) {
+export function CommentsSheet({ visible, shortformId, commentCount, onClose, onAdded }: Props) {
   const insets = useSafeAreaInsets();
-  // TODO(server): load/insert shortform_comments; this list only lives in memory for now.
-  const [comments, setComments] = useState<FeedComment[]>(MOCK_COMMENTS);
+  const { session } = useAuth();
+  const myId = session?.user.id ?? 'me';
+  // Mock mode keeps the list in memory; otherwise it is loaded from the server when the sheet opens.
+  const [comments, setComments] = useState<FeedComment[]>(USE_MOCK ? MOCK_COMMENTS : []);
+  const [loaded, setLoaded] = useState(USE_MOCK);
+  const [sending, setSending] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState<FeedComment | null>(null);
@@ -60,21 +67,59 @@ export function CommentsSheet({ visible, commentCount, onClose, onAdded }: Props
     [comments, blocked],
   );
 
-  const openCommentMenu = useCallback((c: FeedComment) => {
-    if (c.author.id === 'me') return;
+  const reload = useCallback(
+    () =>
+      fetchComments(shortformId).then(
+        (list) => {
+          setComments(list);
+          setLoaded(true);
+        },
+        (e: unknown) => {
+          setLoaded(true);
+          Alert.alert('댓글을 불러오지 못했어요', e instanceof Error ? e.message : '잠시 후 다시 시도해 주세요.');
+        },
+      ),
+    [shortformId],
+  );
+
+  useEffect(() => {
+    if (visible && !USE_MOCK) void reload();
+  }, [visible, reload]);
+
+  const openCommentMenu = useCallback(
+    (c: FeedComment) => {
+      if (c.author.id === 'me' || c.author.id === myId) return;
     Alert.alert(`@${c.author.nickname}`, undefined, [
       { text: '댓글 신고하기', onPress: () => setReportTarget(c) },
       { text: '이 사용자 차단하기', style: 'destructive', onPress: () => confirmBlock(c.author.id, c.author.nickname) },
       { text: '취소', style: 'cancel' },
     ]);
-  }, []);
+    },
+    [myId],
+  );
 
   const trimmed = text.trim();
   const canSend = trimmed.length > 0;
   const total = Math.max(commentCount, comments.length);
 
   const submit = () => {
-    if (!canSend) return;
+    if (!canSend || sending) return;
+    if (!USE_MOCK) {
+      setSending(true);
+      postComment(shortformId, trimmed, replyTo?.id ?? null)
+        .then(async () => {
+          if (replyTo) setExpanded((e) => ({ ...e, [replyTo.id]: true }));
+          setText('');
+          setReplyTo(null);
+          onAdded();
+          await reload();
+        })
+        .catch((e: unknown) =>
+          Alert.alert('댓글을 등록하지 못했어요', e instanceof Error ? e.message : '잠시 후 다시 시도해 주세요.'),
+        )
+        .finally(() => setSending(false));
+      return;
+    }
     const next: FeedComment = {
       id: `local-${Date.now()}`,
       author: { id: 'me', nickname: '나' },
@@ -154,7 +199,7 @@ export function CommentsSheet({ visible, commentCount, onClose, onAdded }: Props
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.list}
               ItemSeparatorComponent={Separator}
-              ListEmptyComponent={<Text style={styles.empty}>첫 댓글을 남겨보세요</Text>}
+              ListEmptyComponent={<Text style={styles.empty}>{loaded ? '첫 댓글을 남겨보세요' : '댓글을 불러오는 중이에요'}</Text>}
             />
 
             <View style={[styles.inputBar, { paddingBottom: Math.max(insets.bottom, 20) }]}>

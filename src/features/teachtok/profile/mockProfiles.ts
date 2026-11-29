@@ -5,14 +5,14 @@ const s = (
   id: string,
   title: string,
   subject: string,
-  view_count: number,
+  like_count: number,
   bg: string,
   glyph: string,
   glyphColor: string,
   glyphSize = 40,
   extra: Partial<ProfileShort> = {},
   ruled = false,
-): ProfileShort => ({ id, title, subject, view_count, style: { bg, glyph, glyphColor, glyphSize, ruled }, ...extra });
+): ProfileShort => ({ id, title, subject, like_count, style: { bg, glyph, glyphColor, glyphSize, ruled }, ...extra });
 
 const DARK_GREEN = '#2F5B2C';
 const INK = '#1B2620';

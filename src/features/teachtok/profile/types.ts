@@ -12,7 +12,7 @@ export type ProfileShort = {
   id: string;
   title: string;
   subject: string;
-  view_count: number;
+  like_count: number;
   pinned?: boolean;
   is_private?: boolean;
   style: ShortCardStyle;
@@ -29,5 +29,7 @@ export type ProfileData = {
   following: number;
   likes: number;
   mutuals?: { names: string; extra: number };
+  /** Whether the signed-in user already follows this profile (server data only). */
+  viewer_following?: boolean;
   shorts: ProfileShort[];
 };
