@@ -27,7 +27,7 @@ const DOTS = { size: 6, activeWidth: 18, gap: 6 };
 export function StudentScreen() {
   const router = useRouter();
   const { session, profile } = useAuth();
-  const { subjectName, materials, aiStudent, setAiStudent } = useLessonSetup();
+  const { subjectName, materials, aiStudent, setAiStudent, reset } = useLessonSetup();
   const { width } = useWindowDimensions();
   const pagerRef = useRef<ScrollViewInstance>(null);
 
@@ -36,9 +36,11 @@ export function StudentScreen() {
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState<{ current: number; total: number; name: string; large: boolean }>();
   const [error, setError] = useState<string>();
+  // Set once the lesson is saved: reset() empties the setup state, which must not bounce us back to subject.
+  const saved = useRef(false);
 
   // Opened without going through the subject screen (e.g. restored route): start over there.
-  if (!subjectName.trim() || materials.length === 0) return <Redirect href="/lesson/subject" />;
+  if (!saved.current && (!subjectName.trim() || materials.length === 0)) return <Redirect href="/lesson/subject" />;
 
   const cardWidth = width - layout.screenMargin * 2;
 
@@ -65,7 +67,10 @@ export function StudentScreen() {
         (current, total, file) =>
           setProgress({ current, total, name: file.name, large: (file.size ?? 0) >= LARGE_MATERIAL_BYTES }),
       );
+      // Clear the setup so going back never re-submits the same subject and files as a duplicate lesson.
+      saved.current = true;
       router.replace({ pathname: '/lesson/ready', params: { lessonId } });
+      reset();
     } catch (e) {
       // The service already rolled back; the setup state is kept so the user can retry.
       setError(e instanceof LessonServiceError ? e.message : '수업을 만들지 못했어요. 잠시 후 다시 시도해 주세요.');

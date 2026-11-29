@@ -1,4 +1,4 @@
-import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, BackHandler, StyleSheet, Text, View } from 'react-native';
 
@@ -9,6 +9,7 @@ import type { LessonSession } from '@/types/lesson';
 import { formatDuration, formatLessonTitle } from '../live/format';
 import { CheckIcon } from '../live/LiveIcons';
 import { endSession, fetchLessonForSession, fetchReport, SessionServiceError } from '../sessionService';
+import { useLockSwipeBack } from '../useLockSwipeBack';
 
 // Source: Figma "수업 종료!": green check, lesson title and time. Shown while the report job runs;
 // polls `sessions/report` and opens the report when it is done.
@@ -17,6 +18,7 @@ const MIN_SHOW_MS = 1800;
 const CHECK_SIZE = 126;
 
 export function EndScreen() {
+  useLockSwipeBack();
   const router = useRouter();
   const { lessonId } = useLocalSearchParams<{ lessonId: string }>();
   const [lesson, setLesson] = useState<LessonSession | null>(null);
@@ -85,7 +87,6 @@ export function EndScreen() {
 
   return (
     <View style={styles.root}>
-      <Stack.Screen options={{ gestureEnabled: false }} />
       <Text style={styles.heading}>수업 종료!</Text>
       <Animated.View style={[styles.check, { transform: [{ scale }] }]}>
         <CheckIcon size={72} />

@@ -1,6 +1,6 @@
-import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
@@ -12,6 +12,7 @@ import type { LessonReport, ReportQuestion } from '@/types/lesson';
 import { formatDuration, formatLessonTitle } from '../live/format';
 import { PlayIcon, SmallXIcon } from '../live/LiveIcons';
 import { fetchReport, SessionServiceError } from '../sessionService';
+import { useLockSwipeBack } from '../useLockSwipeBack';
 
 // Source: Figma "수업 종료 - 카드형" (AI 분석 리포트). REQ-44 요약, REQ-46 질문 타임라인
 // (막힌 질문 빨간 칸, 누르면 그때 내 설명), REQ-48 부족한 개념, REQ-50 하이라이트 숏폼 버튼.
@@ -19,6 +20,7 @@ const AVATAR = 88;
 const PILL_HEIGHT = 44;
 
 export function ReportScreen() {
+  useLockSwipeBack();
   const router = useRouter();
   const { lessonId } = useLocalSearchParams<{ lessonId: string }>();
   const [report, setReport] = useState<LessonReport | null>(null);
@@ -33,6 +35,15 @@ export function ReportScreen() {
       })
       .catch((e) => setError(e instanceof SessionServiceError ? e.message : '리포트를 불러오지 못했어요.'));
   }, [lessonId, router]);
+
+  // Android back goes home; the end/live screens are already behind us.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      router.replace('/(tabs)');
+      return true;
+    });
+    return () => sub.remove();
+  }, [router]);
 
   if (!lessonId) return <Redirect href="/(tabs)" />;
 
@@ -65,7 +76,6 @@ export function ReportView({ report, onHome, onMakeShorts }: { report: LessonRep
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <Stack.Screen options={{ gestureEnabled: false }} />
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.h1}>AI 분석 리포트</Text>
         <Text style={styles.unit}>{[report.unit_title, report.subject_name].filter(Boolean).join(' · ')}</Text>

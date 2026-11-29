@@ -31,6 +31,7 @@ import { SpeechBubble } from '../live/SpeechBubble';
 import { useLiveSession } from '../live/useLiveSession';
 import { useSpeechChunker } from '../live/useSpeechChunker';
 import { SessionServiceError } from '../sessionService';
+import { useLockSwipeBack } from '../useLockSwipeBack';
 
 // Source: Figma "수업 진행중" + 힌트 / 마이크 on 토스트 / 연필 메모 / 수업 자료 / 수업을 끝낼까요?
 // The mic records while on; every pause sends a chunk to `sessions/turn` and the AI student
@@ -41,6 +42,7 @@ const STOP_GAP = 28;
 type Panel = Exclude<LiveTool, 'mic'> | null;
 
 export function LiveScreen() {
+  useLockSwipeBack();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { session } = useAuth();

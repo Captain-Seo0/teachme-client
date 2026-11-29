@@ -1,7 +1,7 @@
 import { requestRecordingPermissionsAsync } from 'expo-audio';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, BackHandler, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
@@ -25,6 +25,7 @@ import {
   type LessonForSession,
   type SessionMaterial,
 } from '../sessionService';
+import { useLockSwipeBack } from '../useLockSwipeBack';
 
 // Source: Figma "수업 진행중" (READY). The live classroom is dimmed under a dark layer with
 // "수업을 시작합니다", the guide text, a green READY and a big 5 → 1 count. When it ends the
@@ -42,6 +43,7 @@ const isReading = (m: SessionMaterial) => m.processing_status === 'pending' || m
 const COUNT_SIZE = 132;
 
 export function ReadyScreen() {
+  useLockSwipeBack();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { lessonId } = useLocalSearchParams<{ lessonId: string }>();
@@ -49,6 +51,7 @@ export function ReadyScreen() {
   const [error, setError] = useState<string>();
   const [left, setLeft] = useState(COUNTDOWN_SECONDS);
   const leaving = useRef(false);
+  const goingHome = useRef(false);
   const pop = useRef(new Animated.Value(1)).current;
   const [materials, setMaterials] = useState<SessionMaterial[] | null>(null);
   const [waitedOut, setWaitedOut] = useState(false);
@@ -100,8 +103,24 @@ export function ReadyScreen() {
     } catch {
       granted = false;
     }
+    if (goingHome.current) return; // went home while the mic permission prompt was open
     router.replace({ pathname: '/lesson/live', params: { lessonId, mic: granted ? '1' : '0' } });
   }
+
+  // Closed by any route (swipe, back, unmount): a pending mic-permission prompt must not open live afterwards.
+  useEffect(() => () => {
+    goingHome.current = true;
+  }, []);
+
+  // Back (Android) goes home instead of returning to the setup screens; `goingHome` stops a pending goLive.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      goingHome.current = true;
+      router.replace('/(tabs)');
+      return true;
+    });
+    return () => sub.remove();
+  }, [router]);
 
   useEffect(() => {
     if (!data || reading) return;
