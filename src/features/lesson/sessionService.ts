@@ -1,0 +1,166 @@
+import { ApiError, callFunction } from '@/lib/api';
+import { LESSON_MATERIALS_BUCKET } from '@/features/lesson/constants';
+import { supabase } from '@/lib/supabase';
+import type {
+  LessonMaterial,
+  LessonMemo,
+  LessonSession,
+  MaterialChunk,
+  ReportResponse,
+  SessionEvent,
+  StartSessionResponse,
+} from '@/types/lesson';
+
+// All calls for the live lesson and the report. Endpoints: teachme-server docs/api-spec.md
+// (`sessions/*`, `materials`). Tables read directly with RLS: lessons, lesson_materials,
+// material_chunks, lesson_memos.
+
+/** Failure with a Korean message that is safe to show to the user. */
+export class SessionServiceError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+    this.name = 'SessionServiceError';
+  }
+}
+
+const NETWORK_MESSAGE = '네트워크 연결을 확인해 주세요.';
+
+function toServiceError(e: unknown, fallback: string): SessionServiceError {
+  if (e instanceof SessionServiceError) return e;
+  if (e instanceof ApiError) {
+    if (e.status === undefined) return new SessionServiceError(NETWORK_MESSAGE, 'network');
+    if (e.code === 'lesson_not_found') return new SessionServiceError('수업을 찾을 수 없어요.', e.code);
+    if (e.code?.startsWith('ai_')) return new SessionServiceError('AI 학생이 잠깐 멈췄어요. 잠시 후 다시 시도해 주세요.', e.code);
+    return new SessionServiceError(fallback, e.code);
+  }
+  return new SessionServiceError(fallback);
+}
+
+export type SessionMaterial = Pick<LessonMaterial, 'id' | 'file_name' | 'file_path' | 'mime_type' | 'processing_status'>;
+
+export type LessonForSession = {
+  lesson: LessonSession;
+  materials: SessionMaterial[];
+};
+
+const MATERIAL_COLUMNS = 'id, file_name, file_path, mime_type, processing_status';
+
+export async function fetchLessonForSession(lessonId: string): Promise<LessonForSession> {
+  const [lessonRes, materialsRes] = await Promise.all([
+    supabase.from('lessons').select('*').eq('id', lessonId).maybeSingle(),
+    supabase
+      .from('lesson_materials')
+      .select(MATERIAL_COLUMNS)
+      .eq('lesson_id', lessonId)
+      .order('created_at'),
+  ]);
+  if (lessonRes.error || materialsRes.error) throw new SessionServiceError(NETWORK_MESSAGE, 'network');
+  if (!lessonRes.data) throw new SessionServiceError('수업을 찾을 수 없어요.', 'lesson_not_found');
+  return { lesson: lessonRes.data as LessonSession, materials: materialsRes.data ?? [] };
+}
+
+/** Starts material processing (RAG). Safe to call again; failures are ignored (the lesson still works). */
+export async function startMaterialProcessing(lessonId: string): Promise<void> {
+  try {
+    await callFunction('materials', { lesson_id: lessonId });
+  } catch (e) {
+    console.warn('[lesson] material processing could not start', e);
+  }
+}
+
+/** Processing state of the lesson's materials (polled by the ready screen). */
+export async function fetchMaterialStatuses(lessonId: string): Promise<SessionMaterial[]> {
+  const { data, error } = await supabase
+    .from('lesson_materials')
+    .select(MATERIAL_COLUMNS)
+    .eq('lesson_id', lessonId)
+    .order('created_at');
+  if (error) throw new SessionServiceError(NETWORK_MESSAGE, 'network');
+  return (data ?? []) as SessionMaterial[];
+}
+
+/** Short-lived link to the original file in the private `lesson-materials` bucket (in-lesson viewer). */
+export async function getMaterialUrl(filePath: string): Promise<string> {
+  const { data, error } = await supabase.storage.from(LESSON_MATERIALS_BUCKET).createSignedUrl(filePath, 60 * 60);
+  if (error || !data?.signedUrl) throw new SessionServiceError('자료를 열지 못했어요.', error?.name);
+  return data.signedUrl;
+}
+
+/** Processed material text, in page order (kept for debugging what the AI student reads). */
+export async function fetchMaterialChunks(lessonId: string): Promise<MaterialChunk[]> {
+  const { data, error } = await supabase
+    .from('material_chunks')
+    .select('material_id, page, chunk_index, content')
+    .eq('lesson_id', lessonId)
+    .order('chunk_index');
+  if (error) throw new SessionServiceError(NETWORK_MESSAGE, 'network');
+  return (data ?? []) as MaterialChunk[];
+}
+
+export async function startSession(lessonId: string): Promise<StartSessionResponse> {
+  try {
+    return await callFunction<StartSessionResponse>('sessions/start', { lesson_id: lessonId });
+  } catch (e) {
+    throw toServiceError(e, '수업을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }
+}
+
+export type SpeechChunk = { uri: string; startSec: number; endSec: number };
+
+/** Sends one recorded explanation chunk. The server transcribes it and returns the AI student's reaction. */
+export async function sendTurn(lessonId: string, chunk: SpeechChunk): Promise<{ transcript: string; event: SessionEvent }> {
+  const ext = chunk.uri.split('?')[0].split('.').pop()?.toLowerCase() || 'm4a';
+  const form = new FormData();
+  // React Native FormData file object.
+  form.append('audio', { uri: chunk.uri, name: `speech.${ext}`, type: ext === 'webm' ? 'audio/webm' : 'audio/m4a' } as unknown as Blob);
+  form.append('lesson_id', lessonId);
+  form.append('start_sec', String(chunk.startSec));
+  form.append('end_sec', String(chunk.endSec));
+  try {
+    return await callFunction<{ transcript: string; event: SessionEvent }, FormData>('sessions/turn', form);
+  } catch (e) {
+    throw toServiceError(e, 'AI 학생에게 전달하지 못했어요.');
+  }
+}
+
+/** The AI student speaks first: once at the start, or after the user has been quiet (`sessions/nudge`). */
+export async function requestNudge(lessonId: string, reason: 'opening' | 'silence'): Promise<SessionEvent> {
+  try {
+    const res = await callFunction<{ event: SessionEvent }>('sessions/nudge', { lesson_id: lessonId, reason });
+    return res.event;
+  } catch (e) {
+    throw toServiceError(e, 'AI 학생이 잠깐 멈췄어요.');
+  }
+}
+
+export async function requestHint(lessonId: string, questionId?: string): Promise<string> {
+  try {
+    const res = await callFunction<{ hint: string }>('sessions/hint', { lesson_id: lessonId, question_id: questionId });
+    return res.hint;
+  } catch (e) {
+    throw toServiceError(e, '힌트를 불러오지 못했어요.');
+  }
+}
+
+export async function saveMemo(userId: string, lessonId: string, memo: LessonMemo): Promise<void> {
+  const { error } = await supabase
+    .from('lesson_memos')
+    .upsert({ lesson_id: lessonId, user_id: userId, mode: memo.mode, strokes: memo.strokes, text: memo.text });
+  if (error) throw new SessionServiceError('메모를 저장하지 못했어요.', error.code);
+}
+
+export async function endSession(lessonId: string, durationSec: number, memo?: LessonMemo): Promise<void> {
+  try {
+    await callFunction('sessions/end', { lesson_id: lessonId, duration_sec: Math.max(0, Math.round(durationSec)), memo });
+  } catch (e) {
+    throw toServiceError(e, '수업을 저장하지 못했어요. 다시 시도해 주세요.');
+  }
+}
+
+export async function fetchReport(lessonId: string): Promise<ReportResponse> {
+  try {
+    return await callFunction<ReportResponse>('sessions/report', { lesson_id: lessonId });
+  } catch (e) {
+    throw toServiceError(e, '리포트를 불러오지 못했어요.');
+  }
+}
