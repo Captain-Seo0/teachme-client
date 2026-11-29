@@ -49,6 +49,18 @@ export function FeedItemView({ item, height, active }: Props) {
     else player.pause();
   }, [player, shouldPlay]);
 
+  // Never leave a player sounding after the card goes away.
+  useEffect(
+    () => () => {
+      try {
+        player.pause();
+      } catch {
+        // already released
+      }
+    },
+    [player],
+  );
+
   const time = useEvent(player, 'timeUpdate', {
     currentTime: 0,
     bufferedPosition: 0,
