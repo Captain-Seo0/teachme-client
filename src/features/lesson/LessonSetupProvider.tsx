@@ -32,6 +32,8 @@ type LessonSetupContextValue = {
   /** Null until chosen; the student screen starts from profile.matched_student. */
   aiStudent: AiStudent | null;
   setAiStudent: (student: AiStudent) => void;
+  /** Clears everything (subject, materials, student). Call once the lesson has been saved. */
+  reset: () => void;
 };
 
 const LessonSetupContext = createContext<LessonSetupContextValue | null>(null);
@@ -62,6 +64,13 @@ export function LessonSetupProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  const reset = useCallback(() => {
+    setSubjectName('');
+    setSubjectCustom(false);
+    setMaterials([]);
+    setAiStudent(null);
+  }, []);
+
   const value = useMemo(
     () => ({
       subjectName,
@@ -73,8 +82,9 @@ export function LessonSetupProvider({ children }: { children: ReactNode }) {
       setMaterialNote,
       aiStudent,
       setAiStudent,
+      reset,
     }),
-    [subjectName, subjectCustom, setSubject, materials, addMaterials, removeMaterial, setMaterialNote, aiStudent],
+    [subjectName, subjectCustom, setSubject, materials, addMaterials, removeMaterial, setMaterialNote, aiStudent, reset],
   );
 
   return <LessonSetupContext.Provider value={value}>{children}</LessonSetupContext.Provider>;
