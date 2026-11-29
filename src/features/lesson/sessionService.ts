@@ -106,7 +106,14 @@ export async function startSession(lessonId: string): Promise<StartSessionRespon
   }
 }
 
-export type SpeechChunk = { uri: string; startSec: number; endSec: number };
+export type SpeechChunk = {
+  uri: string;
+  startSec: number;
+  endSec: number;
+  /** Where the voice starts / ends inside the recording (ms from the file start). Null when the device gives no mic level. */
+  speechStartMs?: number | null;
+  speechEndMs?: number | null;
+};
 
 /**
  * `sessions/turn` response. `ignored` sits next to `event` (not inside it): the server sets it, together with
@@ -131,6 +138,11 @@ export async function sendTurn(lessonId: string, chunk: SpeechChunk): Promise<Tu
   form.append('lesson_id', lessonId);
   form.append('start_sec', String(chunk.startSec));
   form.append('end_sec', String(chunk.endSec));
+  // Lets the server cut the quiet parts out of the highlight short.
+  if (chunk.speechStartMs != null && chunk.speechEndMs != null && chunk.speechEndMs > chunk.speechStartMs) {
+    form.append('speech_start_ms', String(chunk.speechStartMs));
+    form.append('speech_end_ms', String(chunk.speechEndMs));
+  }
   try {
     return await callFunctionForm<TurnResponse>('sessions/turn', form);
   } catch (e) {
