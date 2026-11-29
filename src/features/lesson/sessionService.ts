@@ -108,8 +108,14 @@ export async function startSession(lessonId: string): Promise<StartSessionRespon
 
 export type SpeechChunk = { uri: string; startSec: number; endSec: number };
 
+/**
+ * `sessions/turn` response. `ignored` sits next to `event` (not inside it): the server sets it, together with
+ * `event.type = 'retry'` and an empty transcript, for chunks with no speech or an STT hallucination.
+ */
+export type TurnResponse = { transcript: string; event: SessionEvent; ignored?: boolean };
+
 /** Sends one recorded explanation chunk. The server transcribes it and returns the AI student's reaction. */
-export async function sendTurn(lessonId: string, chunk: SpeechChunk): Promise<{ transcript: string; event: SessionEvent }> {
+export async function sendTurn(lessonId: string, chunk: SpeechChunk): Promise<TurnResponse> {
   const ext = chunk.uri.split('?')[0].split('.').pop()?.toLowerCase() || 'm4a';
   const mime = ext === 'webm' ? 'audio/webm' : 'audio/m4a';
   // expo's global fetch cannot send React Native `{ uri, name, type }` parts, so read the file into a Blob.
@@ -126,7 +132,7 @@ export async function sendTurn(lessonId: string, chunk: SpeechChunk): Promise<{ 
   form.append('start_sec', String(chunk.startSec));
   form.append('end_sec', String(chunk.endSec));
   try {
-    return await callFunctionForm<{ transcript: string; event: SessionEvent }>('sessions/turn', form);
+    return await callFunctionForm<TurnResponse>('sessions/turn', form);
   } catch (e) {
     throw toServiceError(e, 'AI 학생에게 전달하지 못했어요.');
   }

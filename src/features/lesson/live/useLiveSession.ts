@@ -144,7 +144,12 @@ export function useLiveSession(
         const thinking = setTimeout(() => setMood('thinking'), THINKING_DELAY_MS);
         inFlight.current += 1;
         try {
-          const { transcript, event } = await sendTurn(lessonId, chunk);
+          const { transcript, event, ignored } = await sendTurn(lessonId, chunk);
+          if (ignored === true) {
+            // Nothing was said (or STT made it up): no toast, no activity reset. Only undo "생각 중" if it showed.
+            applyEvent({ type: 'listening' });
+            return;
+          }
           if (event.type !== 'retry' && transcript) {
             // The user explained something: the silence count starts over.
             lastActivity.current = Date.now();
