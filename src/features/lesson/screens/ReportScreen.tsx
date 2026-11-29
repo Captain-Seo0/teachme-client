@@ -1,6 +1,6 @@
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
@@ -33,6 +33,15 @@ export function ReportScreen() {
       })
       .catch((e) => setError(e instanceof SessionServiceError ? e.message : '리포트를 불러오지 못했어요.'));
   }, [lessonId, router]);
+
+  // Android back goes home; the end/live screens are already behind us.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      router.replace('/(tabs)');
+      return true;
+    });
+    return () => sub.remove();
+  }, [router]);
 
   if (!lessonId) return <Redirect href="/(tabs)" />;
 

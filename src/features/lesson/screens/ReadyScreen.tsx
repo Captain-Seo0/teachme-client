@@ -1,7 +1,7 @@
 import { requestRecordingPermissionsAsync } from 'expo-audio';
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, BackHandler, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
@@ -49,6 +49,7 @@ export function ReadyScreen() {
   const [error, setError] = useState<string>();
   const [left, setLeft] = useState(COUNTDOWN_SECONDS);
   const leaving = useRef(false);
+  const goingHome = useRef(false);
   const pop = useRef(new Animated.Value(1)).current;
   const [materials, setMaterials] = useState<SessionMaterial[] | null>(null);
   const [waitedOut, setWaitedOut] = useState(false);
@@ -100,8 +101,19 @@ export function ReadyScreen() {
     } catch {
       granted = false;
     }
+    if (goingHome.current) return; // went home while the mic permission prompt was open
     router.replace({ pathname: '/lesson/live', params: { lessonId, mic: granted ? '1' : '0' } });
   }
+
+  // Back (Android) goes home instead of returning to the setup screens; `goingHome` stops a pending goLive.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      goingHome.current = true;
+      router.replace('/(tabs)');
+      return true;
+    });
+    return () => sub.remove();
+  }, [router]);
 
   useEffect(() => {
     if (!data || reading) return;
@@ -142,6 +154,7 @@ export function ReadyScreen() {
 
   return (
     <View style={styles.root}>
+      <Stack.Screen options={{ gestureEnabled: false }} />
       {/* The live screen underneath, as in the design */}
       <ClassroomStage student={student} top={stageTop} />
       <LessonHeader title={formatLessonTitle(new Date(), data.lesson.subject_name)} elapsed={0} />
