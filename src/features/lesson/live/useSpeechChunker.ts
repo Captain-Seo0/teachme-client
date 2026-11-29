@@ -9,6 +9,12 @@ import type { SpeechChunk } from '../sessionService';
 const VOICE_DB = -45; // metering (dBFS) above this = speaking
 const SILENCE_MS = 1300; // this much quiet after speech ends a chunk
 const MIN_CHUNK_MS = 2500;
+/**
+ * A chunk with less speech than this is dropped, not sent. Total time above VOICE_DB inside the chunk.
+ * 500ms ≈ 3 metering polls: a cough, a click or a chair noise is shorter, a short word ("네, 맞아요") is longer.
+ * The server also ignores explanations under 12 characters, so this loses nothing useful. Tune on a real phone.
+ */
+const MIN_VOICED_MS = 500;
 const MAX_CHUNK_MS = 25_000; // cut even without a pause
 const POLL_MS = 150;
 /** Some devices never report metering. Then chunks are cut on a timer and always sent (the server skips silence). */
@@ -33,6 +39,9 @@ export function useSpeechChunker({ enabled, getElapsedSec, onChunk }: Options) {
     chunkStartedAt: 0,
     lastVoiceAt: 0,
     hadVoice: false,
+    /** Time above VOICE_DB in the current chunk (see MIN_VOICED_MS). */
+    voicedMs: 0,
+    lastTickAt: 0,
     /** null = not known yet, false = this device gives no metering. */
     metering: null as boolean | null,
     timer: null as ReturnType<typeof setInterval> | null,
@@ -55,6 +64,8 @@ export function useSpeechChunker({ enabled, getElapsedSec, onChunk }: Options) {
     s.chunkStartedAt = Date.now();
     s.lastVoiceAt = 0;
     s.hadVoice = false;
+    s.voicedMs = 0;
+    s.lastTickAt = Date.now();
   }, [recorder]);
 
   const cut = useCallback(
@@ -84,6 +95,8 @@ export function useSpeechChunker({ enabled, getElapsedSec, onChunk }: Options) {
           if (!status.isRecording) return;
           const now = Date.now();
           const length = now - s.chunkStartedAt;
+          const tickMs = Math.min(now - s.lastTickAt, POLL_MS * 3); // a stalled JS thread must not count as speech
+          s.lastTickAt = now;
           if (typeof status.metering === 'number' && status.metering > -160) s.metering = true;
           else if (s.metering === null && length > NO_METERING_AFTER_MS) s.metering = false;
 
@@ -101,12 +114,13 @@ export function useSpeechChunker({ enabled, getElapsedSec, onChunk }: Options) {
           if ((status.metering ?? -160) > VOICE_DB) {
             s.hadVoice = true;
             s.lastVoiceAt = now;
+            s.voicedMs += tickMs;
           }
           const paused = s.hadVoice && length > MIN_CHUNK_MS && now - s.lastVoiceAt > SILENCE_MS;
           if (paused || length > MAX_CHUNK_MS) {
             s.cutting = true;
-            // A chunk without any voice is dropped.
-            run(() => cut(s.hadVoice, true)).finally(() => {
+            // A chunk with (almost) no voice is dropped; the mic and the lesson clock keep running.
+            run(() => cut(s.voicedMs >= MIN_VOICED_MS, true)).finally(() => {
               s.cutting = false;
             });
           }
@@ -124,7 +138,7 @@ export function useSpeechChunker({ enabled, getElapsedSec, onChunk }: Options) {
         s.running = false;
         if (s.timer) clearInterval(s.timer);
         s.timer = null;
-        await cut(s.hadVoice || s.metering === false, false);
+        await cut(s.voicedMs >= MIN_VOICED_MS || s.metering === false, false);
         await setAudioModeAsync({ allowsRecording: false });
       }),
     [run, cut],
