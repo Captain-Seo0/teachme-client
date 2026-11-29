@@ -49,3 +49,52 @@ export async function callFunction<TResponse, TBody = unknown>(
 
   return data as TResponse;
 }
+
+/** Uploads take longer than normal calls. */
+const FORM_TIMEOUT_MS = 30_000;
+
+/**
+ * POST multipart/form-data to an Edge Function with plain fetch.
+ * `supabase.functions.invoke` cannot send React Native file parts (`{ uri, name, type }`):
+ * it throws "Unsupported FormDataPart implementation". Throws ApiError like `callFunction`.
+ */
+export async function callFunctionForm<TResponse>(path: string, form: FormData): Promise<TResponse> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const token = sessionData.session?.access_token;
+  if (!token) throw new ApiError('Not signed in', 401, undefined, 'unauthorized');
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FORM_TIMEOUT_MS);
+  try {
+    let response: Response;
+    try {
+      response = await fetch(`${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/${path}`, {
+        method: 'POST',
+        // No Content-Type: fetch sets multipart/form-data with the boundary.
+        headers: { Authorization: `Bearer ${token}`, apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '' },
+        body: form,
+        signal: controller.signal,
+      });
+    } catch (e) {
+      // Only a TypeError (network) or AbortError (timeout) is a network failure: no status, so callers show the
+      // network message. Anything else (e.g. an unsupported FormData part) keeps its own message.
+      const name = (e as { name?: string } | null)?.name;
+      if (name === 'TypeError' || name === 'AbortError') {
+        throw new ApiError(`Network error while calling "${path}"`, undefined, e);
+      }
+      throw new ApiError(e instanceof Error ? e.message : String(e), undefined, e, 'request_failed');
+    }
+
+    if (!response.ok) {
+      const details: ErrorBody | undefined = await response.json().catch(() => undefined);
+      const serverError = details?.error;
+      const message =
+        typeof serverError === 'string' ? serverError : (serverError?.message ?? `HTTP ${response.status}`);
+      const code = typeof serverError === 'object' ? serverError?.code : undefined;
+      throw new ApiError(message, response.status, details, code);
+    }
+    return (await response.json()) as TResponse;
+  } finally {
+    clearTimeout(timer);
+  }
+}
