@@ -76,8 +76,13 @@ export async function callFunctionForm<TResponse>(path: string, form: FormData):
         signal: controller.signal,
       });
     } catch (e) {
-      // TypeError (network) or AbortError (timeout): no status, so callers show the network message.
-      throw new ApiError(`Network error while calling "${path}"`, undefined, e);
+      // Only a TypeError (network) or AbortError (timeout) is a network failure: no status, so callers show the
+      // network message. Anything else (e.g. an unsupported FormData part) keeps its own message.
+      const name = (e as { name?: string } | null)?.name;
+      if (name === 'TypeError' || name === 'AbortError') {
+        throw new ApiError(`Network error while calling "${path}"`, undefined, e);
+      }
+      throw new ApiError(e instanceof Error ? e.message : String(e), undefined, e, 'request_failed');
     }
 
     if (!response.ok) {

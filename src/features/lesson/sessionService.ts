@@ -28,6 +28,7 @@ const NETWORK_MESSAGE = '네트워크 연결을 확인해 주세요.';
 function toServiceError(e: unknown, fallback: string): SessionServiceError {
   if (e instanceof SessionServiceError) return e;
   if (e instanceof ApiError) {
+    if (e.code === 'request_failed') return new SessionServiceError(fallback, e.code); // not a network problem
     if (e.status === undefined) return new SessionServiceError(NETWORK_MESSAGE, 'network');
     if (e.code === 'lesson_not_found') return new SessionServiceError('수업을 찾을 수 없어요.', e.code);
     if (e.code?.startsWith('ai_')) return new SessionServiceError('AI 학생이 잠깐 멈췄어요. 잠시 후 다시 시도해 주세요.', e.code);
@@ -110,9 +111,17 @@ export type SpeechChunk = { uri: string; startSec: number; endSec: number };
 /** Sends one recorded explanation chunk. The server transcribes it and returns the AI student's reaction. */
 export async function sendTurn(lessonId: string, chunk: SpeechChunk): Promise<{ transcript: string; event: SessionEvent }> {
   const ext = chunk.uri.split('?')[0].split('.').pop()?.toLowerCase() || 'm4a';
+  const mime = ext === 'webm' ? 'audio/webm' : 'audio/m4a';
+  // expo's global fetch cannot send React Native `{ uri, name, type }` parts, so read the file into a Blob.
+  // Its type is set explicitly because a Blob read from a file:// uri may come back without one.
+  let audio: Blob;
+  try {
+    audio = new Blob([await (await fetch(chunk.uri)).blob()], { type: mime });
+  } catch {
+    throw new SessionServiceError('녹음 파일을 읽지 못했어요.', 'audio_read_failed');
+  }
   const form = new FormData();
-  // React Native FormData file object.
-  form.append('audio', { uri: chunk.uri, name: `speech.${ext}`, type: ext === 'webm' ? 'audio/webm' : 'audio/m4a' } as unknown as Blob);
+  form.append('audio', audio, `speech.${ext}`);
   form.append('lesson_id', lessonId);
   form.append('start_sec', String(chunk.startSec));
   form.append('end_sec', String(chunk.endSec));
