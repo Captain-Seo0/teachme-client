@@ -42,12 +42,14 @@ type Options = {
   /** Lesson clock in seconds (chunk start/end are stored on the server). */
   getElapsedSec: () => number;
   onChunk: (chunk: SpeechChunk) => void;
+  /** Called on every poll while the mic level is above VOICE_DB (the user is speaking). */
+  onVoice?: () => void;
 };
 
-export function useSpeechChunker({ enabled, getElapsedSec, onChunk }: Options) {
+export function useSpeechChunker({ enabled, getElapsedSec, onChunk, onVoice }: Options) {
   const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
-  const callbacks = useRef({ getElapsedSec, onChunk });
-  callbacks.current = { getElapsedSec, onChunk };
+  const callbacks = useRef({ getElapsedSec, onChunk, onVoice });
+  callbacks.current = { getElapsedSec, onChunk, onVoice };
 
   const state = useRef({
     running: false,
@@ -144,6 +146,7 @@ export function useSpeechChunker({ enabled, getElapsedSec, onChunk }: Options) {
             if (!s.firstVoiceAt) s.firstVoiceAt = now;
             s.lastVoiceAt = now;
             s.voicedMs += tickMs;
+            callbacks.current.onVoice?.();
           }
           const paused = s.hadVoice && length > MIN_CHUNK_MS && now - s.lastVoiceAt > SILENCE_MS;
           if (paused || length > MAX_CHUNK_MS) {

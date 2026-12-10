@@ -55,7 +55,12 @@ export function LiveScreen() {
   const [confirmEnd, setConfirmEnd] = useState(false);
 
   const recording = micOn && s.phase === 'live';
-  const chunker = useSpeechChunker({ enabled: recording, getElapsedSec: s.getElapsedSec, onChunk: s.sendSpeech });
+  const chunker = useSpeechChunker({
+    enabled: recording,
+    getElapsedSec: s.getElapsedSec,
+    onChunk: s.sendSpeech,
+    onVoice: s.markVoice,
+  });
 
   // "마이크 ON" when the lesson opens with the mic (REQ-20), or a hint when permission was refused.
   useEffect(() => {
