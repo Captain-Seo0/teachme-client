@@ -94,7 +94,7 @@ export function FeedItemView({ item, height, active }: Props) {
   return (
     <View style={[styles.card, { height }]}>
       {item.video_url ? (
-        <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />
+        <VideoView player={player} style={styles.video} contentFit="cover" nativeControls={false} />
       ) : (
         <View style={[StyleSheet.absoluteFill, styles.noVideo]}>
           <Text style={styles.noVideoText}>{item.unit_name}</Text>
@@ -172,6 +172,9 @@ export function FeedItemView({ item, height, active }: Props) {
 
 const styles = StyleSheet.create({
   card: { backgroundColor: '#000000', overflow: 'hidden' },
+  // Web renders a <video> tag, which keeps its own size with only top/left/right/bottom set,
+  // so width and height are spelled out to make it fill the card.
+  video: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   dim: { backgroundColor: 'rgba(15,26,19,0.12)' },
   noVideo: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green[900] },
   noVideoText: { fontFamily: fontFamily.display, fontSize: 32, color: '#FFFFFF' },
