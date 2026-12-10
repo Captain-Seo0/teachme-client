@@ -22,8 +22,14 @@ const THINKING_DELAY_MS = 3000;
 const UNDERSTOOD_SHOW_MS = 2500;
 /** Opening question: shortly after the lesson opens (after the "마이크 ON" toast). */
 const OPENING_DELAY_MS = 1500;
-/** Silence: the student speaks up after this long without the user explaining anything. */
-const SILENCE_MS = 20_000;
+/**
+ * Silence: the student speaks up after this long without the user explaining anything.
+ * With an unanswered question on screen the server re-asks it, so wait long (20s) to give
+ * the user time to think. With none pending (just understood, or nothing asked yet) the
+ * server makes a brand-new question, so a short wait (8s) keeps the screen from sitting idle.
+ */
+const SILENCE_REASK_MS = 20_000;
+const SILENCE_NEW_QUESTION_MS = 8_000;
 /** …but at most this many times in a row, so an idle screen does not keep talking. */
 const MAX_SILENCE_NUDGES = 2;
 const SILENCE_CHECK_MS = 2000;
@@ -60,6 +66,8 @@ export function useLiveSession(
   const silenceNudges = useRef(0);
   /** Requests in flight (turns + nudges). No nudge while the student is already answering. */
   const inFlight = useRef(0);
+  /** Mirrors the server: true while the latest question is unresolved (no `understood` since). */
+  const hasPendingQuestion = useRef(false);
   const openingAsked = useRef<number | null>(null);
   const startedAtRef = useRef<number | null>(null);
   const memoRef = useRef(memo);
@@ -112,11 +120,13 @@ export function useLiveSession(
     (event: SessionEvent) => {
       switch (event.type) {
         case 'question':
+          hasPendingQuestion.current = true;
           setQuestion(event.question);
           setAsked((n) => Math.max(n, event.question.seq));
           setMood('asking');
           break;
         case 'understood':
+          hasPendingQuestion.current = false;
           setReaction(event.text);
           setMood('understood');
           setTimeout(() => setMood((m) => (m === 'understood' ? 'listening' : m)), UNDERSTOOD_SHOW_MS);
@@ -203,7 +213,8 @@ export function useLiveSession(
     if (phase !== 'live' || !silenceNudgeEnabled) return;
     const id = setInterval(() => {
       if (inFlight.current > 0 || silenceNudges.current >= MAX_SILENCE_NUDGES) return;
-      if (Date.now() - lastActivity.current < SILENCE_MS) return;
+      const limit = hasPendingQuestion.current ? SILENCE_REASK_MS : SILENCE_NEW_QUESTION_MS;
+      if (Date.now() - lastActivity.current < limit) return;
       silenceNudges.current += 1;
       nudge('silence');
     }, SILENCE_CHECK_MS);
