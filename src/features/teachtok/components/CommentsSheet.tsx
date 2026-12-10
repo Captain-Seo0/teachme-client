@@ -10,6 +10,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -46,6 +47,9 @@ const MUTED = '#5E6B63';
 
 export function CommentsSheet({ visible, shortformId, commentCount, onClose, onAdded }: Props) {
   const insets = useSafeAreaInsets();
+  // A percent height has nothing to measure against inside KeyboardAvoidingView (it sizes to its content),
+  // so on web the sheet collapsed and hid the input. Use the window height instead.
+  const { height: windowHeight } = useWindowDimensions();
   const { session } = useAuth();
   const myId = session?.user.id ?? 'me';
   // Mock mode keeps the list in memory; otherwise it is loaded from the server when the sheet opens.
@@ -182,7 +186,7 @@ export function CommentsSheet({ visible, shortformId, commentCount, onClose, onA
       <View style={styles.root}>
         <Pressable style={styles.dim} onPress={onClose} accessibilityLabel="댓글 닫기" />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={[styles.sheet, { height: `${SHEET_HEIGHT_RATIO * 100}%` as const }]}>
+          <View style={[styles.sheet, { height: windowHeight * SHEET_HEIGHT_RATIO }]}>
             <View style={styles.header}>
               <GradientOverlay position="top" height={64} from="#000000" to="#3A403D" />
               <Text style={styles.headerTitle}>댓글 {total}개</Text>
@@ -192,6 +196,7 @@ export function CommentsSheet({ visible, shortformId, commentCount, onClose, onA
             </View>
 
             <FlatList
+              style={styles.listView}
               data={visibleComments}
               keyExtractor={(c) => c.id}
               renderItem={renderItem}
@@ -297,6 +302,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   headerTitle: { fontFamily: fontFamily.display, fontSize: 16, lineHeight: 16, letterSpacing: -0.32, color: '#FFFFFF' },
+  listView: { flex: 1 },
   list: { paddingTop: 24, paddingBottom: 24 },
   separator: { height: 14 },
   empty: { textAlign: 'center', marginTop: 40, fontFamily: fontFamily.body.medium, fontSize: 13, color: MUTED },
