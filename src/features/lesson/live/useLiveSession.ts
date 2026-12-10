@@ -52,8 +52,14 @@ export function useLiveSession(
   const [elapsed, setElapsed] = useState(0);
   const [planned, setPlanned] = useState(12);
   const [asked, setAsked] = useState(0);
-  const [mood, setMood] = useState<StudentMood>('listening');
+  /** Latest question asked (kept after it is answered, for hints). */
   const [question, setQuestion] = useState<SessionQuestion | null>(null);
+  /** Question the server still waits on: set by `question`, cleared by `understood`. */
+  const [pending, setPending] = useState<SessionQuestion | null>(null);
+  /** True for UNDERSTOOD_SHOW_MS after `understood`. */
+  const [reacting, setReacting] = useState(false);
+  /** Number of requests that have been running longer than THINKING_DELAY_MS. */
+  const [slowRequests, setSlowRequests] = useState(0);
   const [reaction, setReaction] = useState<string | null>(null);
   const [memo, setMemo] = useState<LessonMemo>({ mode: 'handwriting', strokes: [], text: '' });
   const [notice, setNotice] = useState<{ text: string; key: number }>({ text: '', key: 0 });
@@ -68,6 +74,7 @@ export function useLiveSession(
   const inFlight = useRef(0);
   /** Mirrors the server: true while the latest question is unresolved (no `understood` since). */
   const hasPendingQuestion = useRef(false);
+  const reactTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const openingAsked = useRef<number | null>(null);
   const startedAtRef = useRef<number | null>(null);
   const memoRef = useRef(memo);
@@ -116,20 +123,46 @@ export function useLiveSession(
     [],
   );
 
+  // The bubble state is derived, never set directly, so events and timers cannot overwrite each other.
+  // reaction > thinking (only without a pending question) > asking (pending question) > listening.
+  const mood: StudentMood = reacting ? 'understood' : pending ? 'asking' : slowRequests > 0 ? 'thinking' : 'listening';
+
+  useEffect(
+    () => () => {
+      if (reactTimer.current) clearTimeout(reactTimer.current);
+    },
+    [],
+  );
+
+  /** Marks a request as "slow" (shows 생각 중) if it is still running after THINKING_DELAY_MS. Call the result when done. */
+  const trackSlow = useCallback(() => {
+    let slow = false;
+    const t = setTimeout(() => {
+      slow = true;
+      setSlowRequests((n) => n + 1);
+    }, THINKING_DELAY_MS);
+    return () => {
+      clearTimeout(t);
+      if (slow) setSlowRequests((n) => n - 1);
+    };
+  }, []);
+
   const applyEvent = useCallback(
     (event: SessionEvent) => {
       switch (event.type) {
         case 'question':
           hasPendingQuestion.current = true;
           setQuestion(event.question);
+          setPending(event.question);
           setAsked((n) => Math.max(n, event.question.seq));
-          setMood('asking');
           break;
         case 'understood':
           hasPendingQuestion.current = false;
+          setPending(null);
           setReaction(event.text);
-          setMood('understood');
-          setTimeout(() => setMood((m) => (m === 'understood' ? 'listening' : m)), UNDERSTOOD_SHOW_MS);
+          setReacting(true);
+          if (reactTimer.current) clearTimeout(reactTimer.current);
+          reactTimer.current = setTimeout(() => setReacting(false), UNDERSTOOD_SHOW_MS);
           break;
         case 'retry':
           // Silent chunks also come back as retry; do not repeat the toast too often.
@@ -137,21 +170,20 @@ export function useLiveSession(
             lastRetryToast.current = Date.now();
             notify('잘 못 들었어요. 다시 한 번 말해 주세요');
           }
-          setMood((m) => (m === 'thinking' ? 'listening' : m));
           break;
         default:
-          // A pending question stays on screen until it is answered or replaced.
-          setMood((m) => (m === 'thinking' ? (question ? 'asking' : 'listening') : m));
+          // Nothing to change: a pending question stays until it is answered or replaced.
+          break;
       }
     },
-    [notify, question],
+    [notify],
   );
 
   /** Called by the recorder for every chunk. Chunks are sent one after another. */
   const sendSpeech = useCallback(
     (chunk: SpeechChunk) => {
       queue.current = queue.current.then(async () => {
-        const thinking = setTimeout(() => setMood('thinking'), THINKING_DELAY_MS);
+        const done = trackSlow();
         inFlight.current += 1;
         try {
           const { transcript, event, ignored } = await sendTurn(lessonId, chunk);
@@ -170,14 +202,13 @@ export function useLiveSession(
           applyEvent(event);
         } catch (e) {
           notify(e instanceof SessionServiceError ? e.message : 'AI 학생에게 전달하지 못했어요.');
-          setMood((m) => (m === 'thinking' ? 'listening' : m));
         } finally {
-          clearTimeout(thinking);
+          done();
           inFlight.current -= 1;
         }
       });
     },
-    [lessonId, applyEvent, notify],
+    [lessonId, applyEvent, notify, trackSlow],
   );
 
   /** The student speaks first (REQ: opening question, silence follow-up). Failures are quiet. */
@@ -186,18 +217,18 @@ export function useLiveSession(
       if (inFlight.current > 0) return;
       inFlight.current += 1;
       lastActivity.current = Date.now();
-      const thinking = setTimeout(() => setMood('thinking'), THINKING_DELAY_MS);
+      const done = trackSlow();
       try {
         applyEvent(await requestNudge(lessonId, reason));
       } catch {
-        setMood((m) => (m === 'thinking' ? 'listening' : m));
+        // Quiet: the next silence check tries again.
       } finally {
-        clearTimeout(thinking);
+        done();
         inFlight.current -= 1;
         lastActivity.current = Date.now();
       }
     },
-    [lessonId, applyEvent],
+    [lessonId, applyEvent, trackSlow],
   );
 
   // A: the student opens the lesson with a question (only when nothing has been asked yet).
@@ -251,7 +282,7 @@ export function useLiveSession(
     getElapsedSec,
     remaining: Math.max(0, planned - asked),
     mood,
-    question,
+    question: pending ?? question,
     reaction,
     memo,
     setMemo,
