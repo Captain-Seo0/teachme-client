@@ -55,7 +55,12 @@ export function LiveScreen() {
   const [confirmEnd, setConfirmEnd] = useState(false);
 
   const recording = micOn && s.phase === 'live';
-  const chunker = useSpeechChunker({ enabled: recording, getElapsedSec: s.getElapsedSec, onChunk: s.sendSpeech });
+  const chunker = useSpeechChunker({
+    enabled: recording,
+    getElapsedSec: s.getElapsedSec,
+    onChunk: s.sendSpeech,
+    onVoice: s.markVoice,
+  });
 
   // "마이크 ON" when the lesson opens with the mic (REQ-20), or a hint when permission was refused.
   useEffect(() => {
@@ -64,6 +69,14 @@ export function LiveScreen() {
     // Only once, when the lesson becomes live.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.phase === 'live']);
+
+  // All questions asked and answered (server state `finished`): ask the user to end.
+  // Uses the Figma toast until the team designs a dedicated notice.
+  useEffect(() => {
+    if (s.finished) s.notify('수업이 끝났어요, 끝내기를 눌러 주세요');
+    // Only when it becomes finished.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.finished]);
 
   // Android back opens the end confirmation instead of leaving the lesson.
   useEffect(() => {

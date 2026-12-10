@@ -26,26 +26,25 @@ type Props = {
 };
 
 export function SpeechBubble({ mood, question, reaction }: Props) {
-  const [expanded, setExpanded] = useState(false);
   const appear = useRef(new Animated.Value(0)).current;
   const visible = mood !== 'listening';
+  const id = question?.id ?? null;
 
-  // Same id with new text is a re-ask: skip the intro and show the sentence right away.
-  const shownId = useRef<string | null>(null);
+  // The intro ("선생님 저 질문 있어요!") plays once per question id. Re-renders, a reaction in between
+  // or a re-ask (same id, new text) never restart it, so the bubble cannot flash back to the intro.
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  /** The user tapped an open question to fold it back to the intro line. */
+  const [folded, setFolded] = useState(false);
+  const opened = id !== null && openedId === id;
 
   useEffect(() => {
-    const id = question?.id ?? null;
-    const isReask = mood === 'asking' && id !== null && id === shownId.current;
-    if (mood === 'asking') shownId.current = id;
-    if (isReask) {
-      setExpanded(true);
-      return;
-    }
-    setExpanded(false);
-    if (mood !== 'asking') return;
-    const t = setTimeout(() => setExpanded(true), OPEN_DELAY_MS);
+    setFolded(false);
+    if (mood !== 'asking' || id === null || openedId === id) return;
+    const t = setTimeout(() => setOpenedId(id), OPEN_DELAY_MS);
     return () => clearTimeout(t);
-  }, [mood, question?.id, question?.text]);
+  }, [mood, id, openedId]);
+
+  const expanded = opened && !folded;
 
   useEffect(() => {
     Animated.spring(appear, { toValue: visible ? 1 : 0, friction: 6, tension: 80, useNativeDriver: true }).start();
@@ -78,7 +77,7 @@ export function SpeechBubble({ mood, question, reaction }: Props) {
     >
       <Pressable
         disabled={mood !== 'asking' || !question}
-        onPress={() => setExpanded((v) => !v)}
+        onPress={() => (opened ? setFolded((v) => !v) : setOpenedId(id))}
         accessibilityRole="button"
         accessibilityLabel={showQuestion ? question.text : '질문 보기'}
       >
