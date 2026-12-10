@@ -30,7 +30,17 @@ export function SpeechBubble({ mood, question, reaction }: Props) {
   const appear = useRef(new Animated.Value(0)).current;
   const visible = mood !== 'listening';
 
+  // Same id with new text is a re-ask: skip the intro and show the sentence right away.
+  const shownId = useRef<string | null>(null);
+
   useEffect(() => {
+    const id = question?.id ?? null;
+    const isReask = mood === 'asking' && id !== null && id === shownId.current;
+    if (mood === 'asking') shownId.current = id;
+    if (isReask) {
+      setExpanded(true);
+      return;
+    }
     setExpanded(false);
     if (mood !== 'asking') return;
     const t = setTimeout(() => setExpanded(true), OPEN_DELAY_MS);
