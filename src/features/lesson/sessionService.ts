@@ -5,6 +5,7 @@ import type {
   LessonMaterial,
   LessonMemo,
   LessonSession,
+  LessonState,
   MaterialChunk,
   ReportResponse,
   SessionEvent,
@@ -119,7 +120,7 @@ export type SpeechChunk = {
  * `sessions/turn` response. `ignored` sits next to `event` (not inside it): the server sets it, together with
  * `event.type = 'retry'` and an empty transcript, for chunks with no speech or an STT hallucination.
  */
-export type TurnResponse = { transcript: string; event: SessionEvent; ignored?: boolean };
+export type TurnResponse = { transcript: string; event: SessionEvent; ignored?: boolean; state?: LessonState };
 
 /** Sends one recorded explanation chunk. The server transcribes it and returns the AI student's reaction. */
 export async function sendTurn(lessonId: string, chunk: SpeechChunk): Promise<TurnResponse> {
@@ -151,10 +152,15 @@ export async function sendTurn(lessonId: string, chunk: SpeechChunk): Promise<Tu
 }
 
 /** The AI student speaks first: once at the start, or after the user has been quiet (`sessions/nudge`). */
-export async function requestNudge(lessonId: string, reason: 'opening' | 'silence'): Promise<SessionEvent> {
+export async function requestNudge(
+  lessonId: string,
+  reason: 'opening' | 'silence',
+): Promise<{ event: SessionEvent; state?: LessonState }> {
   try {
-    const res = await callFunction<{ event: SessionEvent }>('sessions/nudge', { lesson_id: lessonId, reason });
-    return res.event;
+    return await callFunction<{ event: SessionEvent; state?: LessonState }>('sessions/nudge', {
+      lesson_id: lessonId,
+      reason,
+    });
   } catch (e) {
     throw toServiceError(e, 'AI 학생이 잠깐 멈췄어요.');
   }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
-import type { LessonMemo, SessionEvent } from '@/types/lesson';
+import type { LessonMemo, LessonState, SessionEvent } from '@/types/lesson';
 
 import {
   endSession,
@@ -23,15 +23,20 @@ const UNDERSTOOD_SHOW_MS = 2500;
 /** Opening question: shortly after the lesson opens (after the "마이크 ON" toast). */
 const OPENING_DELAY_MS = 1500;
 /**
- * Silence: the student speaks up after this long without the user explaining anything.
- * With an unanswered question on screen the server re-asks it, so wait long (20s) to give
- * the user time to think. With none pending (just understood, or nothing asked yet) the
- * server makes a brand-new question, so a short wait (8s) keeps the screen from sitting idle.
+ * Silence fallback. The next question normally arrives with `understood` (no timer involved).
+ * With an unanswered question on screen the server re-asks it after 15s of quiet to give
+ * the user time to think. With none pending (the server could not make a next question, or the
+ * user is explaining freely) a brand-new question is asked after the same 15s.
+ * Real transcripts reset the timer; while the mic hears voice the nudge waits (SPEAKING_GRACE_MS).
  */
-const SILENCE_REASK_MS = 20_000;
-const SILENCE_NEW_QUESTION_MS = 8_000;
-/** …but at most this many times in a row, so an idle screen does not keep talking. */
-const MAX_SILENCE_NUDGES = 2;
+const SILENCE_REASK_MS = 15_000;
+const SILENCE_NEW_QUESTION_MS = 15_000;
+/**
+ * …but at most this many times in a row, so an idle screen does not keep talking.
+ * 3 = two re-asks of the waiting question, then the third makes the server give up on it
+ * (blocked, server MAX_FOLLOW_UPS = 2) and ask the next one, so a silent user is never stuck.
+ */
+const MAX_SILENCE_NUDGES = 3;
 const SILENCE_CHECK_MS = 2000;
 /** No nudge while the mic heard voice this recently (the user is talking). */
 const SPEAKING_GRACE_MS = 2000;
@@ -76,6 +81,10 @@ export function useLiveSession(
   /** Mirrors `bubble.pending` for the silence timer (an interval reads it). */
   const hasPendingQuestion = useRef(false);
   hasPendingQuestion.current = bubble.pending !== null;
+  /** The server said every question is asked and answered: no more silence nudges. */
+  const finished = bubble.lesson?.phase === 'finished';
+  const finishedRef = useRef(false);
+  finishedRef.current = finished;
   const openingAsked = useRef<number | null>(null);
   const startedAtRef = useRef<number | null>(null);
   const memoRef = useRef(memo);
@@ -102,6 +111,7 @@ export function useLiveSession(
         setStartedAt(t);
         setPlanned(started.planned_questions);
         setStartAsked(started.asked_questions);
+        if (started.state) dispatch({ type: 'state', state: started.state });
         lastActivity.current = Date.now();
         openingAsked.current = started.asked_questions;
         setPhase('live');
@@ -114,7 +124,7 @@ export function useLiveSession(
     return () => {
       alive = false;
     };
-  }, [lessonId]);
+  }, [lessonId, dispatch]);
 
   // ---- clock (REQ-36): from the server start time, so it survives reloads ----
   useEffect(() => {
@@ -175,6 +185,10 @@ export function useLiveSession(
     [notify, dispatch],
   );
 
+  const applyState = useCallback((state: LessonState | undefined) => {
+    if (state) dispatch({ type: 'state', state });
+  }, [dispatch]);
+
   /** The mic hears something above the voice threshold: hold the student back for a moment. */
   const markVoice = useCallback(() => {
     lastVoice.current = Date.now();
@@ -187,7 +201,7 @@ export function useLiveSession(
         const done = trackSlow();
         inFlight.current += 1;
         try {
-          const { transcript, event, ignored } = await sendTurn(lessonId, chunk);
+          const { transcript, event, ignored, state } = await sendTurn(lessonId, chunk);
           if (ignored === true) {
             // Nothing was said (or STT made it up): no toast, no activity reset.
             return;
@@ -200,6 +214,7 @@ export function useLiveSession(
           // Dev builds show what the server heard, to check STT during rehearsal.
           if (__DEV__ && transcript && event.type !== 'retry') notify(`🎙 ${transcript.slice(0, 40)}`);
           applyEvent(event);
+          applyState(state);
         } catch (e) {
           notify(e instanceof SessionServiceError ? e.message : 'AI 학생에게 전달하지 못했어요.');
         } finally {
@@ -208,18 +223,20 @@ export function useLiveSession(
         }
       });
     },
-    [lessonId, applyEvent, notify, trackSlow],
+    [lessonId, applyEvent, applyState, notify, trackSlow],
   );
 
   /** The student speaks first (REQ: opening question, silence follow-up). Failures are quiet. */
   const nudge = useCallback(
     async (reason: 'opening' | 'silence') => {
-      if (inFlight.current > 0) return;
+      if (inFlight.current > 0 || finishedRef.current) return;
       inFlight.current += 1;
       lastActivity.current = Date.now();
       const done = trackSlow();
       try {
-        applyEvent(await requestNudge(lessonId, reason));
+        const res = await requestNudge(lessonId, reason);
+        applyEvent(res.event);
+        applyState(res.state);
       } catch {
         // Quiet: the next silence check tries again.
       } finally {
@@ -228,7 +245,7 @@ export function useLiveSession(
         lastActivity.current = Date.now();
       }
     },
-    [lessonId, applyEvent, trackSlow],
+    [lessonId, applyEvent, applyState, trackSlow],
   );
 
   // A: the student opens the lesson with a question (only when nothing has been asked yet).
@@ -239,9 +256,9 @@ export function useLiveSession(
     return () => clearTimeout(t);
   }, [phase, nudge]);
 
-  // B: after a long silence the student speaks up again (at most twice in a row).
+  // B: after a long silence the student speaks up again (at most MAX_SILENCE_NUDGES in a row).
   useEffect(() => {
-    if (phase !== 'live' || !silenceNudgeEnabled) return;
+    if (phase !== 'live' || !silenceNudgeEnabled || finished) return;
     const id = setInterval(() => {
       if (inFlight.current > 0 || silenceNudges.current >= MAX_SILENCE_NUDGES) return;
       // The user may be mid-sentence: wait until the mic has been quiet for a moment.
@@ -252,7 +269,7 @@ export function useLiveSession(
       nudge('silence');
     }, SILENCE_CHECK_MS);
     return () => clearInterval(id);
-  }, [phase, silenceNudgeEnabled, nudge]);
+  }, [phase, silenceNudgeEnabled, finished, nudge]);
 
   const lastQuestionId = bubble.last?.id;
   const getHint = useCallback(() => requestHint(lessonId, lastQuestionId), [lessonId, lastQuestionId]);
@@ -283,7 +300,9 @@ export function useLiveSession(
     startedAt,
     elapsed,
     getElapsedSec,
-    remaining: Math.max(0, planned - Math.max(startAsked, bubble.asked)),
+    remaining: Math.max(0, (bubble.lesson?.planned ?? planned) - Math.max(startAsked, bubble.asked)),
+    /** All questions asked and answered (server state): the screen asks the user to end. */
+    finished,
     mood,
     question: bubble.pending ?? bubble.last,
     reaction: bubble.reaction,

@@ -70,6 +70,14 @@ export function LiveScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.phase === 'live']);
 
+  // All questions asked and answered (server state `finished`): ask the user to end.
+  // Uses the Figma toast until the team designs a dedicated notice.
+  useEffect(() => {
+    if (s.finished) s.notify('수업이 끝났어요, 끝내기를 눌러 주세요');
+    // Only when it becomes finished.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.finished]);
+
   // Android back opens the end confirmation instead of leaving the lesson.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
