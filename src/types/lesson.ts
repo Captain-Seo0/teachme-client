@@ -64,8 +64,19 @@ export type SessionQuestion = {
 export type SessionEvent =
   | { type: 'listening' }
   | { type: 'question'; question: SessionQuestion }
-  | { type: 'understood'; text: string }
+  /** `next_question`: the next question, shown right after the reaction (null when none is left). */
+  | { type: 'understood'; text: string; next_question?: SessionQuestion | null }
   | { type: 'retry' };
+
+/**
+ * Where the lesson stands, decided by the server (start / turn / nudge responses).
+ * asking = a question waits, listening = the user explains, finished = all questions asked and answered.
+ */
+export type LessonState = {
+  phase: 'asking' | 'listening' | 'finished';
+  asked: number;
+  planned: number;
+};
 
 export type StartSessionResponse = {
   lesson_id: string;
@@ -73,6 +84,8 @@ export type StartSessionResponse = {
   started_at: string;
   planned_questions: number;
   asked_questions: number;
+  /** Older servers leave it out. */
+  state?: LessonState;
 };
 
 export type MemoMode = 'handwriting' | 'keyboard';
