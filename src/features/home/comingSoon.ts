@@ -1,6 +1,6 @@
-import { Alert } from 'react-native';
+import { notify } from '@/lib/dialog';
 
 /** Shown by entry points whose screens another teammate is still building. */
 export function showComingSoon() {
-  Alert.alert('준비 중이에요');
+  notify('준비 중이에요');
 }
