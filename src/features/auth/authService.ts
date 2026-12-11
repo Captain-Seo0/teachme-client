@@ -1,5 +1,6 @@
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 
@@ -36,6 +37,18 @@ export async function signUpWithEmail(
  * Resolves 'cancelled' when the user closes the browser or denies consent.
  */
 export async function signInWithSocial(provider: SocialProvider): Promise<'success' | 'cancelled'> {
+  if (Platform.OS === 'web') {
+    // The same tab goes to the provider and comes back to this origin; the session is picked
+    // up from the URL (detectSessionInUrl) and AuthProvider routes on the auth state change.
+    // The page navigates away, so 'success' is only a placeholder the caller does nothing with.
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: window.location.origin },
+    });
+    if (error) throw new AuthUiError(toAuthMessage(error));
+    return 'success';
+  }
+
   const redirectTo = Linking.createURL('/');
 
   const { data, error } = await supabase.auth.signInWithOAuth({
