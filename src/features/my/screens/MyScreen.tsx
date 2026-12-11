@@ -1,10 +1,11 @@
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { tabBarClearance } from '@/features/home/components/HomeTabBar';
 import { showComingSoon } from '@/features/home/comingSoon';
+import { confirmAction, notify } from '@/lib/dialog';
 import { colors, layout, radius, spacing, typography } from '@/theme';
 
 import { ProfileCard } from '../components/ProfileCard';
@@ -21,16 +22,15 @@ export function MyScreen() {
   const { stats, followers, loading, error, reload } = useMyPage(session?.user.id ?? null);
 
   function confirmSignOut() {
-    Alert.alert('로그아웃', '로그아웃할까요?', [
-      { text: '취소', style: 'cancel' },
-      {
-        text: '로그아웃',
-        style: 'destructive',
-        onPress: () => {
-          signOut().catch((e) => Alert.alert('로그아웃하지 못했어요', e instanceof Error ? e.message : undefined));
-        },
+    confirmAction({
+      title: '로그아웃',
+      message: '로그아웃할까요?',
+      confirmText: '로그아웃',
+      destructive: true,
+      onConfirm: () => {
+        signOut().catch((e) => notify('로그아웃하지 못했어요', e instanceof Error ? e.message : undefined));
       },
-    ]);
+    });
   }
 
   return (
