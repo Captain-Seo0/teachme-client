@@ -25,6 +25,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     storage: Platform.OS === 'web' ? undefined : secureStorage,
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: false,
+    // Web returns from OAuth with tokens in the URL; native handles the redirect itself.
+    detectSessionInUrl: Platform.OS === 'web',
   },
 });
