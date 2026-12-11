@@ -75,6 +75,8 @@ export function useLiveSession(
    * silence count (that is reset by real transcripts only).
    */
   const lastVoice = useRef(0);
+  /** Last time a real transcript came back (or the lesson loaded). Unlike lastActivity, nudges do not move it. */
+  const lastTranscriptAt = useRef(Date.now());
   const silenceNudges = useRef(0);
   /** Requests in flight (turns + nudges). No nudge while the student is already answering. */
   const inFlight = useRef(0);
@@ -113,6 +115,7 @@ export function useLiveSession(
         setStartAsked(started.asked_questions);
         if (started.state) dispatch({ type: 'state', state: started.state });
         lastActivity.current = Date.now();
+        lastTranscriptAt.current = Date.now();
         openingAsked.current = started.asked_questions;
         setPhase('live');
       } catch (e) {
@@ -209,6 +212,7 @@ export function useLiveSession(
           if (event.type !== 'retry' && transcript) {
             // The user explained something: the silence count starts over.
             lastActivity.current = Date.now();
+            lastTranscriptAt.current = Date.now();
             silenceNudges.current = 0;
           }
           // Dev builds show what the server heard, to check STT during rehearsal.
@@ -261,9 +265,12 @@ export function useLiveSession(
     if (phase !== 'live' || !silenceNudgeEnabled || finished) return;
     const id = setInterval(() => {
       if (inFlight.current > 0 || silenceNudges.current >= MAX_SILENCE_NUDGES) return;
-      // The user may be mid-sentence: wait until the mic has been quiet for a moment.
-      if (Date.now() - lastVoice.current < SPEAKING_GRACE_MS) return;
       const limit = hasPendingQuestion.current ? SILENCE_REASK_MS : SILENCE_NEW_QUESTION_MS;
+      // The user may be mid-sentence: wait until the mic has been quiet for a moment.
+      // Safety valve: in a noisy room the mic never goes quiet, so once no real transcript has come for
+      // twice the limit the grace is ignored.
+      const noTranscriptForLong = Date.now() - lastTranscriptAt.current > limit * 2;
+      if (!noTranscriptForLong && Date.now() - lastVoice.current < SPEAKING_GRACE_MS) return;
       if (Date.now() - lastActivity.current < limit) return;
       silenceNudges.current += 1;
       nudge('silence');

@@ -6,7 +6,14 @@ import type { SpeechChunk } from '../sessionService';
 // Records while the mic is on and cuts a chunk each time the user pauses after speaking.
 // Each chunk goes to `sessions/turn` (STT + AI student reaction, REQ-22).
 // Tune these on a real phone during the demo rehearsal.
-const VOICE_DB = -45; // metering (dBFS) above this = speaking
+const VOICE_DB = -45; // lowest voice threshold (dBFS): quiet rooms use this
+/** Noisy rooms: the threshold follows the room noise (floor + margin), never above VOICE_DB_MAX. */
+const VOICE_MARGIN_DB = 10;
+const VOICE_DB_MAX = -25;
+const NOISE_WINDOW = 40; // ≈ 6s of polls
+const NOISE_MIN_SAMPLES = 20;
+const NOISE_PERCENTILE = 0.2;
+const VOICE_LOG_MS = 5000;
 const SILENCE_MS = 1300; // this much quiet after speech ends a chunk
 const MIN_CHUNK_MS = 2500;
 /**
@@ -20,6 +27,18 @@ const POLL_MS = 150;
 /** Some devices never report metering. Then chunks are cut on a timer and always sent (the server skips silence). */
 const NO_METERING_AFTER_MS = 3000;
 const FIXED_CHUNK_MS = 8000;
+
+/** Room noise floor = low percentile of recent levels; null until there are enough samples. */
+function noiseFloorOf(samples: number[]): number | null {
+  if (samples.length < NOISE_MIN_SAMPLES) return null;
+  const sorted = [...samples].sort((a, b) => a - b);
+  return sorted[Math.floor((sorted.length - 1) * NOISE_PERCENTILE)];
+}
+
+function voiceThresholdOf(floor: number | null): number {
+  if (floor === null) return VOICE_DB;
+  return Math.min(VOICE_DB_MAX, Math.max(VOICE_DB, floor + VOICE_MARGIN_DB));
+}
 
 /**
  * Voice range inside the chunk's audio file, from the metering polls. The level is sampled every POLL_MS,
@@ -42,7 +61,7 @@ type Options = {
   /** Lesson clock in seconds (chunk start/end are stored on the server). */
   getElapsedSec: () => number;
   onChunk: (chunk: SpeechChunk) => void;
-  /** Called on every poll while the mic level is above VOICE_DB (the user is speaking). */
+  /** Called on every poll while the mic level is above the adaptive voice threshold (the user is speaking). */
   onVoice?: () => void;
 };
 
@@ -68,6 +87,9 @@ export function useSpeechChunker({ enabled, getElapsedSec, onChunk, onVoice }: O
     /** Every recorder operation runs in this chain so start/cut/stop never overlap. */
     queue: Promise.resolve() as Promise<void>,
     cutting: false,
+    /** Recent metering values (ring buffer of NOISE_WINDOW) for the noise floor. */
+    levels: [] as number[],
+    lastLogAt: 0,
   });
 
   const run = useCallback((op: () => Promise<void>) => {
@@ -141,7 +163,19 @@ export function useSpeechChunker({ enabled, getElapsedSec, onChunk, onVoice }: O
             return;
           }
 
-          if ((status.metering ?? -160) > VOICE_DB) {
+          const level = status.metering ?? -160;
+          if (level > -160) {
+            s.levels.push(level);
+            if (s.levels.length > NOISE_WINDOW) s.levels.shift();
+          }
+          const floor = noiseFloorOf(s.levels);
+          const threshold = voiceThresholdOf(floor);
+          if (__DEV__ && now - s.lastLogAt > VOICE_LOG_MS) {
+            s.lastLogAt = now;
+            console.log(`[voice] floor=${floor === null ? 'n/a' : floor.toFixed(1)} threshold=${threshold.toFixed(1)}`);
+          }
+
+          if (level > threshold) {
             s.hadVoice = true;
             if (!s.firstVoiceAt) s.firstVoiceAt = now;
             s.lastVoiceAt = now;
