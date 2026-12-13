@@ -1,6 +1,7 @@
 import { Redirect, SplashScreen, Stack, useSegments, type Href } from 'expo-router';
 import { useEffect } from 'react';
 
+import { AppFrame } from '@/components/AppFrame';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { ProfileStatusOverlay } from '@/features/auth/components/ProfileStatusOverlay';
 import { AUTH_SCREENS } from '@/features/auth/constants';
@@ -14,9 +15,11 @@ const includes = (list: readonly string[], value: string | undefined) =>
 
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <RootNavigator />
-    </AuthProvider>
+    <AppFrame>
+      <AuthProvider>
+        <RootNavigator />
+      </AuthProvider>
+    </AppFrame>
   );
 }
 

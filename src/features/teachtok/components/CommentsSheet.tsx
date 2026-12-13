@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppFrame } from '@/components/AppFrame';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { fontFamily, radius } from '@/theme';
 
@@ -183,67 +184,69 @@ export function CommentsSheet({ visible, shortformId, commentCount, onClose, onA
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.root}>
-        <Pressable style={styles.dim} onPress={onClose} accessibilityLabel="댓글 닫기" />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={[styles.sheet, { height: windowHeight * SHEET_HEIGHT_RATIO }]}>
-            <View style={styles.header}>
-              <GradientOverlay position="top" height={64} from="#000000" to="#3A403D" />
-              <Text style={styles.headerTitle}>댓글 {total}개</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="닫기" hitSlop={8} onPress={onClose}>
-                <CloseSmIcon />
-              </Pressable>
-            </View>
-
-            <FlatList
-              style={styles.listView}
-              data={visibleComments}
-              keyExtractor={(c) => c.id}
-              renderItem={renderItem}
-              extraData={expanded}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={styles.list}
-              ItemSeparatorComponent={Separator}
-              ListEmptyComponent={<Text style={styles.empty}>{loaded ? '첫 댓글을 남겨보세요' : '댓글을 불러오는 중이에요'}</Text>}
-            />
-
-            <View style={[styles.inputBar, { paddingBottom: Math.max(insets.bottom, 20) }]}>
-              <View style={styles.inputWrap}>
-                {replyTo ? (
-                  <Pressable onPress={() => setReplyTo(null)} accessibilityLabel="답글 취소">
-                    <Text style={styles.replyHint}>@{replyTo.author.nickname}</Text>
-                  </Pressable>
-                ) : null}
-                <TextInput
-                  value={text}
-                  onChangeText={setText}
-                  placeholder="댓글을 뭐라고 쓸까..."
-                  placeholderTextColor="rgba(138,150,143,0.8)"
-                  maxLength={COMMENT_MAX_LENGTH}
-                  returnKeyType="send"
-                  onSubmitEditing={submit}
-                  style={styles.input}
-                />
+      <AppFrame modal>
+        <View style={styles.root}>
+          <Pressable style={styles.dim} onPress={onClose} accessibilityLabel="댓글 닫기" />
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <View style={[styles.sheet, { height: windowHeight * SHEET_HEIGHT_RATIO }]}>
+              <View style={styles.header}>
+                <GradientOverlay position="top" height={64} from="#000000" to="#3A403D" />
+                <Text style={styles.headerTitle}>댓글 {total}개</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="닫기" hitSlop={8} onPress={onClose}>
+                  <CloseSmIcon />
+                </Pressable>
               </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="댓글 등록"
-                disabled={!canSend}
-                onPress={submit}
-              >
-                <SendIcon active={canSend} />
-              </Pressable>
+
+              <FlatList
+                style={styles.listView}
+                data={visibleComments}
+                keyExtractor={(c) => c.id}
+                renderItem={renderItem}
+                extraData={expanded}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.list}
+                ItemSeparatorComponent={Separator}
+                ListEmptyComponent={<Text style={styles.empty}>{loaded ? '첫 댓글을 남겨보세요' : '댓글을 불러오는 중이에요'}</Text>}
+              />
+
+              <View style={[styles.inputBar, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+                <View style={styles.inputWrap}>
+                  {replyTo ? (
+                    <Pressable onPress={() => setReplyTo(null)} accessibilityLabel="답글 취소">
+                      <Text style={styles.replyHint}>@{replyTo.author.nickname}</Text>
+                    </Pressable>
+                  ) : null}
+                  <TextInput
+                    value={text}
+                    onChangeText={setText}
+                    placeholder="댓글을 뭐라고 쓸까..."
+                    placeholderTextColor="rgba(138,150,143,0.8)"
+                    maxLength={COMMENT_MAX_LENGTH}
+                    returnKeyType="send"
+                    onSubmitEditing={submit}
+                    style={styles.input}
+                  />
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="댓글 등록"
+                  disabled={!canSend}
+                  onPress={submit}
+                >
+                  <SendIcon active={canSend} />
+                </Pressable>
+              </View>
             </View>
-          </View>
-        </KeyboardAvoidingView>
-        <ReportSheet
-          visible={reportTarget !== null}
-          target="comment"
-          targetId={reportTarget?.id ?? ''}
-          author={reportTarget ? reportTarget.author : undefined}
-          onClose={() => setReportTarget(null)}
-        />
-      </View>
+          </KeyboardAvoidingView>
+          <ReportSheet
+            visible={reportTarget !== null}
+            target="comment"
+            targetId={reportTarget?.id ?? ''}
+            author={reportTarget ? reportTarget.author : undefined}
+            onClose={() => setReportTarget(null)}
+          />
+        </View>
+      </AppFrame>
     </Modal>
   );
 }

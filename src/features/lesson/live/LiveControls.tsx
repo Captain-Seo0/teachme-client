@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { ActivityIndicator, Animated, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppFrame } from '@/components/AppFrame';
 import { Button } from '@/components/Button';
 import { colors, fontFamily, layout, radius, shadow, spacing, typography } from '@/theme';
 
@@ -202,21 +203,23 @@ export function EndConfirmModal({
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onContinue} statusBarTranslucent>
-      <BlurView intensity={30} tint="light" style={StyleSheet.absoluteFill} />
-      <View style={styles.modalWrap}>
-        <View style={styles.modal} accessibilityViewIsModal>
-          <Text style={styles.modalTitle}>수업을 끝낼까요?</Text>
-          <Text style={styles.modalDesc}>
-            {remaining > 0
-              ? `지금 끝내면 ${studentName}의 질문 ${remaining}개가 남아요.`
-              : '지금까지의 수업을 저장하고 리포트를 만들어요.'}
-          </Text>
-          <View style={styles.modalRow}>
-            <Button label="계속하기" variant="outline" size="M" onPress={onContinue} disabled={ending} style={{ flex: 1 }} />
-            <Button label="끝내기" size="M" onPress={onEnd} loading={ending} style={{ flex: 1 }} />
+      <AppFrame modal>
+        <BlurView intensity={30} tint="light" style={StyleSheet.absoluteFill} />
+        <View style={styles.modalWrap}>
+          <View style={styles.modal} accessibilityViewIsModal>
+            <Text style={styles.modalTitle}>수업을 끝낼까요?</Text>
+            <Text style={styles.modalDesc}>
+              {remaining > 0
+                ? `지금 끝내면 ${studentName}의 질문 ${remaining}개가 남아요.`
+                : '지금까지의 수업을 저장하고 리포트를 만들어요.'}
+            </Text>
+            <View style={styles.modalRow}>
+              <Button label="계속하기" variant="outline" size="M" onPress={onContinue} disabled={ending} style={{ flex: 1 }} />
+              <Button label="끝내기" size="M" onPress={onEnd} loading={ending} style={{ flex: 1 }} />
+            </View>
           </View>
         </View>
-      </View>
+      </AppFrame>
     </Modal>
   );
 }

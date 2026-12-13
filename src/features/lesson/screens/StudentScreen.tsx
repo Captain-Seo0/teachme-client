@@ -5,13 +5,13 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
 
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useAppFrame } from '@/hooks/useAppFrame';
 import { colors, layout, radius, spacing, typography } from '@/theme';
 import type { AiStudent } from '@/types/profile';
 
@@ -28,7 +28,7 @@ export function StudentScreen() {
   const router = useRouter();
   const { session, profile } = useAuth();
   const { subjectName, materials, aiStudent, setAiStudent, reset } = useLessonSetup();
-  const { width } = useWindowDimensions();
+  const { width } = useAppFrame();
   const pagerRef = useRef<ScrollViewInstance>(null);
 
   const selected: AiStudent = aiStudent ?? profile?.matched_student ?? STUDENT_ORDER[0];

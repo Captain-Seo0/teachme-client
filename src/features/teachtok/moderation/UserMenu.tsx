@@ -1,6 +1,7 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppFrame } from '@/components/AppFrame';
 import { fontFamily } from '@/theme';
 
 type Props = {
@@ -21,16 +22,18 @@ export function UserMenu({ visible, blocked, onClose, onReport, onToggleBlock }:
   };
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="메뉴 닫기" />
-      <View style={[styles.menu, { top: insets.top + 52 }]}>
-        <Pressable accessibilityRole="button" onPress={run(onReport)} style={styles.item}>
-          <Text style={styles.label}>신고하기</Text>
-        </Pressable>
-        <View style={styles.divider} />
-        <Pressable accessibilityRole="button" onPress={run(onToggleBlock)} style={styles.item}>
-          <Text style={[styles.label, !blocked && styles.danger]}>{blocked ? '차단 해제' : '차단하기'}</Text>
-        </Pressable>
-      </View>
+      <AppFrame modal>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="메뉴 닫기" />
+        <View style={[styles.menu, { top: insets.top + 52 }]}>
+          <Pressable accessibilityRole="button" onPress={run(onReport)} style={styles.item}>
+            <Text style={styles.label}>신고하기</Text>
+          </Pressable>
+          <View style={styles.divider} />
+          <Pressable accessibilityRole="button" onPress={run(onToggleBlock)} style={styles.item}>
+            <Text style={[styles.label, !blocked && styles.danger]}>{blocked ? '차단 해제' : '차단하기'}</Text>
+          </Pressable>
+        </View>
+      </AppFrame>
     </Modal>
   );
 }
