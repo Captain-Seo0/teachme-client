@@ -54,7 +54,7 @@ export type NewLessonInput = {
   materials: LessonMaterialDraft[];
 };
 
-/** Called before each file upload, with 1-based `current` and the file being uploaded. */
+/** Called when uploads start and after each one finishes: `current` is the 1-based file now in progress. */
 export type UploadProgress = (current: number, total: number, file: { name: string; size?: number }) => void;
 
 /**
@@ -81,33 +81,47 @@ export async function createLesson(
 
   const uploadedPaths: string[] = [];
   try {
-    const rows: Record<string, unknown>[] = [];
-    for (const [index, material] of input.materials.entries()) {
-      onProgress?.(index + 1, input.materials.length, { name: material.name, size: material.size });
+    // All files upload at the same time (at most 5), so the wait is the slowest file, not the sum.
+    const total = input.materials.length;
+    let done = 0;
+    const report = () => {
+      const next = input.materials[Math.min(done, total - 1)];
+      if (next) onProgress?.(Math.min(done + 1, total), total, { name: next.name, size: next.size });
+    };
+    report();
 
-      const body = await (await fetch(material.uri)).arrayBuffer();
-      if (body.byteLength === 0) throw new LessonServiceError(EMPTY_FILE_MESSAGE);
-      if (body.byteLength > MAX_MATERIAL_BYTES) throw new LessonServiceError(TOO_LARGE_MESSAGE);
+    // allSettled: on a failure, wait for the other uploads to finish so the rollback removes them too.
+    const results = await Promise.allSettled(
+      input.materials.map(async (material) => {
+        const body = await (await fetch(material.uri)).arrayBuffer();
+        if (body.byteLength === 0) throw new LessonServiceError(EMPTY_FILE_MESSAGE);
+        if (body.byteLength > MAX_MATERIAL_BYTES) throw new LessonServiceError(TOO_LARGE_MESSAGE);
 
-      // The original name never goes into the storage path.
-      const filePath = `${userId}/${lessonId}/${randomId()}.${MIME_EXTENSION[material.mime]}`;
-      const { error: uploadError } = await supabase.storage
-        .from(LESSON_MATERIALS_BUCKET)
-        .upload(filePath, body, { contentType: material.mime });
-      if (uploadError) throw new LessonServiceError(messageFor(uploadError, UPLOAD_MESSAGE));
-      uploadedPaths.push(filePath);
+        // The original name never goes into the storage path.
+        const filePath = `${userId}/${lessonId}/${randomId()}.${MIME_EXTENSION[material.mime]}`;
+        const { error: uploadError } = await supabase.storage
+          .from(LESSON_MATERIALS_BUCKET)
+          .upload(filePath, body, { contentType: material.mime });
+        if (uploadError) throw new LessonServiceError(messageFor(uploadError, UPLOAD_MESSAGE));
+        uploadedPaths.push(filePath);
+        done += 1;
+        report();
 
-      const note = material.note.trim().slice(0, MAX_NOTE_LENGTH);
-      rows.push({
-        lesson_id: lessonId,
-        user_id: userId,
-        file_path: filePath,
-        file_name: material.name.slice(0, 255),
-        mime_type: material.mime,
-        size_bytes: body.byteLength,
-        note: note.length > 0 ? note : null,
-      });
-    }
+        const note = material.note.trim().slice(0, MAX_NOTE_LENGTH);
+        return {
+          lesson_id: lessonId,
+          user_id: userId,
+          file_path: filePath,
+          file_name: material.name.slice(0, 255),
+          mime_type: material.mime,
+          size_bytes: body.byteLength,
+          note: note.length > 0 ? note : null,
+        };
+      }),
+    );
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (failed) throw failed.reason;
+    const rows = results.map((r) => (r as PromiseFulfilledResult<Record<string, unknown>>).value);
 
     const { error: insertError } = await supabase.from('lesson_materials').insert(rows);
     if (insertError) throw new LessonServiceError(messageFor(insertError, GENERIC_MESSAGE));
