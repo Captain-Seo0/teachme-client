@@ -141,7 +141,9 @@ export function SubjectScreen() {
 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: layout.screenMargin, paddingTop: spacing[40], gap: spacing[24] },
-  form: { gap: spacing[40] },
+  // zIndex only orders siblings, so the dropdown's own zIndex cannot lift it above `hint` (a sibling of this
+  // view). Raising the whole form puts the menu above the footnote.
+  form: { gap: spacing[40], zIndex: 10, elevation: 10 },
   upload: { gap: spacing[16] },
   uploadTitle: {
     fontFamily: fontFamily.display,
@@ -161,5 +163,5 @@ const styles = StyleSheet.create({
   dropzoneFull: { opacity: 0.6 },
   dropzoneText: { ...typography.caption, color: '#798B80', textAlign: 'center' },
   pickMessage: { ...typography.caption, color: colors.semantic.error },
-  hint: { ...typography.caption, color: colors.text.tertiary, textAlign: 'center' },
+  hint: { ...typography.caption, color: colors.text.tertiary, textAlign: 'center', zIndex: 0 },
 });
