@@ -1,4 +1,4 @@
-import { ApiError, callFunction, callFunctionForm } from '@/lib/api';
+import { ApiError, callFunction } from '@/lib/api';
 import { LESSON_MATERIALS_BUCKET } from '@/features/lesson/constants';
 import { supabase } from '@/lib/supabase';
 import type {
@@ -122,30 +122,50 @@ export type SpeechChunk = {
  */
 export type TurnResponse = { transcript: string; event: SessionEvent; ignored?: boolean; state?: LessonState };
 
-/** Sends one recorded explanation chunk. The server transcribes it and returns the AI student's reaction. */
+const AUDIO_BUCKET = 'lesson-audio';
+
+/**
+ * Sends one recorded explanation chunk. The server transcribes it and returns the AI student's reaction.
+ * The recording goes straight to Storage first and `sessions/turn` gets only its path: a multipart audio body
+ * sent to the Edge Function was sometimes blocked by the gateway firewall (403 with no CORS header).
+ */
 export async function sendTurn(lessonId: string, chunk: SpeechChunk): Promise<TurnResponse> {
   const ext = chunk.uri.split('?')[0].split('.').pop()?.toLowerCase() || 'm4a';
   const mime = ext === 'webm' ? 'audio/webm' : 'audio/m4a';
-  // expo's global fetch cannot send React Native `{ uri, name, type }` parts, so read the file into a Blob.
-  // Its type is set explicitly because a Blob read from a file:// uri may come back without one.
-  let audio: Blob;
-  try {
-    audio = new Blob([await (await fetch(chunk.uri)).blob()], { type: mime });
-  } catch {
-    throw new SessionServiceError('녹음 파일을 읽지 못했어요.', 'audio_read_failed');
+
+  const [{ data: sessionData }, audio] = await Promise.all([
+    supabase.auth.getSession(),
+    fetch(chunk.uri)
+      .then((r) => r.arrayBuffer())
+      .catch(() => null),
+  ]);
+  if (!audio) throw new SessionServiceError('녹음 파일을 읽지 못했어요.', 'audio_read_failed');
+  const userId = sessionData.session?.user.id;
+  if (!userId) throw new SessionServiceError('다시 로그인해 주세요.', 'unauthorized');
+
+  // Same path the server used before: {user_id}/{lesson_id}/{start_sec}.{ext} (upsert: a retry overwrites it).
+  const audioPath = `${userId}/${lessonId}/${String(chunk.startSec).padStart(5, '0')}.${ext}`;
+  const { error: uploadError } = await supabase.storage
+    .from(AUDIO_BUCKET)
+    .upload(audioPath, audio, { contentType: mime, upsert: true });
+  if (uploadError) {
+    const network = /network|fetch/i.test(uploadError.message ?? '');
+    throw new SessionServiceError(network ? NETWORK_MESSAGE : 'AI 학생에게 전달하지 못했어요.', 'audio_upload_failed');
   }
-  const form = new FormData();
-  form.append('audio', audio, `speech.${ext}`);
-  form.append('lesson_id', lessonId);
-  form.append('start_sec', String(chunk.startSec));
-  form.append('end_sec', String(chunk.endSec));
+
+  const body: Record<string, unknown> = {
+    lesson_id: lessonId,
+    audio_path: audioPath,
+    start_sec: chunk.startSec,
+    end_sec: chunk.endSec,
+  };
   // Lets the server cut the quiet parts out of the highlight short.
   if (chunk.speechStartMs != null && chunk.speechEndMs != null && chunk.speechEndMs > chunk.speechStartMs) {
-    form.append('speech_start_ms', String(chunk.speechStartMs));
-    form.append('speech_end_ms', String(chunk.speechEndMs));
+    body.speech_start_ms = chunk.speechStartMs;
+    body.speech_end_ms = chunk.speechEndMs;
   }
   try {
-    return await callFunctionForm<TurnResponse>('sessions/turn', form);
+    return await callFunction<TurnResponse>('sessions/turn', body);
   } catch (e) {
     throw toServiceError(e, 'AI 학생에게 전달하지 못했어요.');
   }

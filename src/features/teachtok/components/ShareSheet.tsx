@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppFrame } from '@/components/AppFrame';
 import { showComingSoon } from '@/features/home/comingSoon';
 import { fontFamily, radius } from '@/theme';
 
@@ -65,90 +66,92 @@ export function ShareSheet({ visible, item, onClose, onSave }: Props) {
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.root}>
-        <Pressable style={styles.dim} onPress={onClose} accessibilityLabel="공유 닫기" />
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 40) }]}>
-          <View style={styles.handleWrap}>
-            <View style={styles.handle} />
-          </View>
-
-          <View style={styles.header}>
-            <ThumbPlaceholderIcon />
-            <View style={styles.headerText}>
-              <Text style={styles.title} numberOfLines={1}>
-                {item.title}
-              </Text>
-              <Text style={styles.sub}>@{item.author.nickname} · 티치톡</Text>
+      <AppFrame modal>
+        <View style={styles.root}>
+          <Pressable style={styles.dim} onPress={onClose} accessibilityLabel="공유 닫기" />
+          <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 40) }]}>
+            <View style={styles.handleWrap}>
+              <View style={styles.handle} />
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={onClose} hitSlop={8}>
-              <SheetCloseIcon />
-            </Pressable>
-          </View>
-          <View style={styles.divider} />
 
-          <View style={styles.friends}>
-            <Text style={styles.sectionLabel}>친구에게 보내기</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.friendList}>
-              {MOCK_FRIENDS.map((f) => (
-                // TODO(DM): send the shortform in a DM once the DM spec is decided.
-                <Pressable key={f.id} onPress={showComingSoon} style={styles.friend}>
-                  <View style={styles.friendAvatar}>
-                    <Image
-                      source={AVATAR_IMAGES[avatarIndexFor(f.id, AVATAR_IMAGES.length)]}
-                      style={styles.friendImage}
-                    />
-                    <View style={styles.friendBadge}>
-                      <ChatBadgeIcon />
+            <View style={styles.header}>
+              <ThumbPlaceholderIcon />
+              <View style={styles.headerText}>
+                <Text style={styles.title} numberOfLines={1}>
+                  {item.title}
+                </Text>
+                <Text style={styles.sub}>@{item.author.nickname} · 티치톡</Text>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={onClose} hitSlop={8}>
+                <SheetCloseIcon />
+              </Pressable>
+            </View>
+            <View style={styles.divider} />
+
+            <View style={styles.friends}>
+              <Text style={styles.sectionLabel}>친구에게 보내기</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.friendList}>
+                {MOCK_FRIENDS.map((f) => (
+                  // TODO(DM): send the shortform in a DM once the DM spec is decided.
+                  <Pressable key={f.id} onPress={showComingSoon} style={styles.friend}>
+                    <View style={styles.friendAvatar}>
+                      <Image
+                        source={AVATAR_IMAGES[avatarIndexFor(f.id, AVATAR_IMAGES.length)]}
+                        style={styles.friendImage}
+                      />
+                      <View style={styles.friendBadge}>
+                        <ChatBadgeIcon />
+                      </View>
                     </View>
-                  </View>
-                  <Text style={styles.friendName} numberOfLines={1}>
-                    {f.name}
-                  </Text>
+                    <Text style={styles.friendName} numberOfLines={1}>
+                      {f.name}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+            <View style={styles.divider} />
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.apps}>
+              {APPS.map((a) => (
+                <Pressable key={a.kind} onPress={shareViaOs} style={styles.app} accessibilityLabel={a.label}>
+                  <AppShareIcon kind={a.kind} />
+                  <Text style={styles.appLabel}>{a.label}</Text>
                 </Pressable>
               ))}
             </ScrollView>
-          </View>
-          <View style={styles.divider} />
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.apps}>
-            {APPS.map((a) => (
-              <Pressable key={a.kind} onPress={shareViaOs} style={styles.app} accessibilityLabel={a.label}>
-                <AppShareIcon kind={a.kind} />
-                <Text style={styles.appLabel}>{a.label}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-
-          <View style={styles.actions}>
-            <View style={styles.card}>
-              <ActionRow label="링크 복사" onPress={copyLink} icon={<CopyIcon />} />
-              <View style={styles.rowDivider} />
-              <ActionRow label="QR 코드로 공유" onPress={showComingSoon} icon={<QrIcon />} />
-            </View>
-            <View style={styles.card}>
-              <ActionRow label="요약 카드 이미지로 저장" onPress={showComingSoon} icon={<DownloadIcon />} />
-              <View style={styles.rowDivider} />
-              <ActionRow
-                label="내 쇼츠 보관함에 저장"
-                onPress={() => {
-                  onSave();
-                  onClose();
-                }}
-                icon={<SaveBoxIcon />}
-              />
-              <View style={styles.rowDivider} />
-              <ActionRow label="신고하기" danger onPress={() => setReporting(true)} icon={<FlagIcon />} />
+            <View style={styles.actions}>
+              <View style={styles.card}>
+                <ActionRow label="링크 복사" onPress={copyLink} icon={<CopyIcon />} />
+                <View style={styles.rowDivider} />
+                <ActionRow label="QR 코드로 공유" onPress={showComingSoon} icon={<QrIcon />} />
+              </View>
+              <View style={styles.card}>
+                <ActionRow label="요약 카드 이미지로 저장" onPress={showComingSoon} icon={<DownloadIcon />} />
+                <View style={styles.rowDivider} />
+                <ActionRow
+                  label="내 쇼츠 보관함에 저장"
+                  onPress={() => {
+                    onSave();
+                    onClose();
+                  }}
+                  icon={<SaveBoxIcon />}
+                />
+                <View style={styles.rowDivider} />
+                <ActionRow label="신고하기" danger onPress={() => setReporting(true)} icon={<FlagIcon />} />
+              </View>
             </View>
           </View>
+          <ReportSheet
+            visible={reporting}
+            target="shortform"
+            targetId={item.id}
+            author={item.author}
+            onClose={() => setReporting(false)}
+          />
         </View>
-        <ReportSheet
-          visible={reporting}
-          target="shortform"
-          targetId={item.id}
-          author={item.author}
-          onClose={() => setReporting(false)}
-        />
-      </View>
+      </AppFrame>
     </Modal>
   );
 }

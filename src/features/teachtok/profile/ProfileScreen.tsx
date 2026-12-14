@@ -1,10 +1,11 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/features/auth/AuthProvider';
 import { showComingSoon } from '@/features/home/comingSoon';
+import { useAppFrame } from '@/hooks/useAppFrame';
 import { colors, fontFamily, layout, radius } from '@/theme';
 
 import { GradientOverlay } from '../components/GradientOverlay';
@@ -122,7 +123,7 @@ export default function ProfileScreen() {
 function ProfileView({ initial, isMe }: { initial: ProfileData; isMe: boolean }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width } = useAppFrame();
   const edits = useMyEdits();
   // Locally edited handle / avatar only apply to the mock "me"; real data comes from the server.
   const profile = isMe && USE_MOCK ? { ...initial, handle: edits.handle, nickname: edits.nickname, avatar_index: edits.avatar_index } : initial;

@@ -1,6 +1,8 @@
-import { Alert, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { AppFrame } from '@/components/AppFrame';
 import { showComingSoon } from '@/features/home/comingSoon';
+import { useAppFrame } from '@/hooks/useAppFrame';
 import { fontFamily } from '@/theme';
 
 import { MenuEditIcon, MenuGlobeIcon, MenuPinIcon, MenuTrashIcon } from '../components/ProfileIcons';
@@ -21,10 +23,11 @@ const MENU_WIDTH = 176;
 const MENU_HEIGHT = 190;
 
 export function ShortMenu({ anchor, onClose, onTogglePin, onToggleVisibility, onDelete, pinned, isPrivate }: Props) {
-  const { width, height } = useWindowDimensions();
+  const { width, height, offsetX } = useAppFrame();
   if (!anchor) return null;
 
-  const left = Math.min(Math.max(anchor.x - MENU_WIDTH, 12), width - MENU_WIDTH - 12);
+  // anchor is in window coordinates; on a wide web window the menu is drawn inside the centered column.
+  const left = Math.min(Math.max(anchor.x - offsetX - MENU_WIDTH, 12), width - MENU_WIDTH - 12);
   const top = Math.min(anchor.y + 4, height - MENU_HEIGHT - 24);
 
   const confirmDelete = () =>
@@ -40,19 +43,21 @@ export function ShortMenu({ anchor, onClose, onTogglePin, onToggleVisibility, on
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="메뉴 닫기" />
-      <View style={[styles.menu, { left, top }]}>
-        <Item icon={<MenuEditIcon />} label="수정하기" onPress={run(showComingSoon)} />
-        <Item
-          icon={<MenuGlobeIcon />}
-          label="공개 범위"
-          value={isPrivate ? '나만 보기' : '전체 공개'}
-          onPress={run(onToggleVisibility)}
-        />
-        <Item icon={<MenuPinIcon />} label={pinned ? '고정 해제' : '맨 위에 고정'} onPress={run(onTogglePin)} />
-        <View style={styles.divider} />
-        <Item icon={<MenuTrashIcon />} label="삭제하기" danger onPress={run(confirmDelete)} />
-      </View>
+      <AppFrame modal>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="메뉴 닫기" />
+        <View style={[styles.menu, { left, top }]}>
+          <Item icon={<MenuEditIcon />} label="수정하기" onPress={run(showComingSoon)} />
+          <Item
+            icon={<MenuGlobeIcon />}
+            label="공개 범위"
+            value={isPrivate ? '나만 보기' : '전체 공개'}
+            onPress={run(onToggleVisibility)}
+          />
+          <Item icon={<MenuPinIcon />} label={pinned ? '고정 해제' : '맨 위에 고정'} onPress={run(onTogglePin)} />
+          <View style={styles.divider} />
+          <Item icon={<MenuTrashIcon />} label="삭제하기" danger onPress={run(confirmDelete)} />
+        </View>
+      </AppFrame>
     </Modal>
   );
 }
