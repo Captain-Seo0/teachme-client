@@ -37,7 +37,7 @@ const GUIDE =
   '오늘 공부한 내용을 학생이 이해할 수 있도록 최대한 알기 쉽게 전달해주세요. 모르는 개념이나 이해가 안되는 부분에 유의하여 학생의 질문에 답변하세요.';
 const OVERLAY = 'rgba(27, 38, 32, 0.72)';
 /** The countdown waits until the AI student has read the materials (questions come from them). */
-const MATERIAL_POLL_MS = 2000;
+const MATERIAL_POLL_MS = 1000;
 const MATERIAL_WAIT_MAX_MS = 120_000;
 const isReading = (m: SessionMaterial) => m.processing_status === 'pending' || m.processing_status === 'processing';
 const COUNT_SIZE = 132;

@@ -36,7 +36,6 @@ export function StudentCard({ student, width }: { student: AiStudent; width: num
           </Defs>
           <Rect width={width} height={STAGE_HEIGHT} fill="url(#stage)" />
         </Svg>
-        <View style={styles.shadow} />
         <View style={styles.ring}>
           <View style={styles.circle}>
             <Image
@@ -93,15 +92,6 @@ const styles = StyleSheet.create({
     ...shadow.e1,
   },
   stage: { height: STAGE_HEIGHT, alignItems: 'center' },
-  shadow: {
-    position: 'absolute',
-    top: 162,
-    width: 96,
-    height: 12,
-    borderRadius: radius.full,
-    backgroundColor: colors.green[900],
-    opacity: 0.1,
-  },
   ring: {
     position: 'absolute',
     top: 23,

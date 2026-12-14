@@ -41,7 +41,8 @@ type Props = {
 
 export function HandwritingCanvas({ strokes, onChange, color, width, eraser, lineGap }: Props) {
   const [live, setLive] = useState<MemoStroke | null>(null);
-  const [height, setHeight] = useState(0);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const height = size.height;
   // PanResponder is created once; it reads the latest props through this ref.
   const latest = useRef({ strokes, onChange, color, width, eraser, live: null as MemoStroke | null });
   latest.current = { ...latest.current, strokes, onChange, color, width, eraser };
@@ -87,14 +88,15 @@ export function HandwritingCanvas({ strokes, onChange, color, width, eraser, lin
   return (
     <View
       style={styles.wrap}
-      onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
+      onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
       accessibilityLabel="손글씨 메모"
       {...pan.panHandlers}
     >
       {Array.from({ length: lines }, (_, i) => (
         <View key={i} pointerEvents="none" style={[styles.line, { top: (i + 1) * lineGap }]} />
       ))}
-      <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+      {/* Explicit size: on the web an <svg> without width/height is only 300×150, so only that corner was drawn. */}
+      <Svg width={size.width} height={size.height} style={StyleSheet.absoluteFill} pointerEvents="none">
         {[...strokes, ...(live ? [live] : [])].map((s) => (
           <Path
             key={s.id}

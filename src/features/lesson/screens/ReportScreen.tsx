@@ -132,14 +132,15 @@ export function ReportView({
               <View style={styles.timeline}>
                 {report.questions.map((q) => {
                   const isBlocked = q.result === 'blocked';
+                  const isSolved = q.result === 'solved';
                   const on = selected?.id === q.id;
                   return (
                     <Pressable
                       key={q.id}
                       onPress={() => setSelected(on ? null : q)}
-                      style={[styles.pill, isBlocked && styles.pillBlocked, on && styles.pillOn]}
+                      style={[styles.pill, isBlocked && styles.pillBlocked, isSolved && styles.pillSolved, on && styles.pillOn]}
                       accessibilityRole="button"
-                      accessibilityLabel={`${q.seq}번째 질문, ${isBlocked ? '막힘' : '해결'}`}
+                      accessibilityLabel={`${q.seq}번째 질문, ${isBlocked ? '막힘' : isSolved ? '해결' : '답 기다리는 중'}`}
                       accessibilityState={{ selected: on }}
                     >
                       {isBlocked ? <SmallXIcon /> : null}
@@ -242,6 +243,8 @@ const styles = StyleSheet.create({
   timeline: { flexDirection: 'row', gap: 6, marginTop: spacing[20] },
   pill: { flex: 1, height: PILL_HEIGHT, borderRadius: radius.md, backgroundColor: colors.neutral[300], alignItems: 'center', justifyContent: 'center' },
   pillBlocked: { backgroundColor: colors.semantic.error },
+  // Solved questions in TeachMe green (brand), so they stand apart from the red blocked ones (unanswered stay grey).
+  pillSolved: { backgroundColor: colors.green[500] },
   pillOn: { borderWidth: 2, borderColor: colors.green[900] },
   timelineLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing[12] },
   detail: { marginTop: spacing[16], backgroundColor: colors.bg.subtle, borderRadius: radius.lg, padding: spacing[16] },
