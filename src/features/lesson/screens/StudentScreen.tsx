@@ -1,6 +1,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -30,6 +31,8 @@ export function StudentScreen() {
   const { subjectName, materials, aiStudent, setAiStudent, reset } = useLessonSetup();
   const { width } = useAppFrame();
   const pagerRef = useRef<ScrollViewInstance>(null);
+  /** True once the pager has been scrolled to the starting student (scroll events before that are ignored). */
+  const placed = useRef(false);
 
   const selected: AiStudent = aiStudent ?? profile?.matched_student ?? STUDENT_ORDER[0];
   const index = Math.max(0, STUDENT_ORDER.indexOf(selected));
@@ -44,7 +47,15 @@ export function StudentScreen() {
 
   const cardWidth = width - layout.screenMargin * 2;
 
-  function onPageSettled(e: NativeSyntheticEvent<NativeScrollEvent>) {
+  function goTo(i: number) {
+    setAiStudent(STUDENT_ORDER[i]);
+    pagerRef.current?.scrollTo({ x: i * width, animated: true });
+  }
+
+  // The page under the scroll position is the selected student. onScroll (not onMomentumScrollEnd): the web
+  // ScrollView never fires the momentum event, so the dots and the saved student used to stay on the first one.
+  function onPagerScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
+    if (!placed.current || width <= 0) return;
     const next = Math.round(e.nativeEvent.contentOffset.x / width);
     const student = STUDENT_ORDER[Math.min(Math.max(next, 0), STUDENT_ORDER.length - 1)];
     if (student !== selected) setAiStudent(student);
@@ -104,9 +115,17 @@ export function StudentScreen() {
           pagingEnabled
           scrollEnabled={!saving}
           showsHorizontalScrollIndicator={false}
-          contentOffset={{ x: index * width, y: 0 }}
-          onLayout={() => pagerRef.current?.scrollTo({ x: index * width, animated: false })}
-          onMomentumScrollEnd={onPageSettled}
+          onLayout={() => {
+            // Start on the selected student once; after that the scroll position decides.
+            if (placed.current) return;
+            pagerRef.current?.scrollTo({ x: index * width, animated: false });
+            requestAnimationFrame(() => {
+              placed.current = true;
+            });
+          }}
+          scrollEventThrottle={16}
+          onScroll={onPagerScroll}
+          onMomentumScrollEnd={onPagerScroll}
         >
           {STUDENT_ORDER.map((student) => (
             <View key={student} style={[styles.page, { width }]}>
@@ -117,15 +136,25 @@ export function StudentScreen() {
 
         <View style={styles.dots} accessibilityLabel={`${STUDENT_ORDER.length}명 중 ${index + 1}번째`}>
           {STUDENT_ORDER.map((student, i) => (
-            <View
+            // A dot moves the pager there: with a mouse on the web, swiping the card is hard.
+            <Pressable
               key={student}
-              style={[
-                styles.dot,
-                i === index
-                  ? { width: DOTS.activeWidth, backgroundColor: colors.green[500] }
-                  : { backgroundColor: colors.neutral[200] },
-              ]}
-            />
+              onPress={() => goTo(i)}
+              disabled={saving}
+              hitSlop={{ top: 12, bottom: 12, left: 4, right: 4 }}
+              accessibilityRole="button"
+              accessibilityLabel={`${i + 1}번째 AI 학생 보기`}
+              accessibilityState={{ selected: i === index }}
+            >
+              <View
+                style={[
+                  styles.dot,
+                  i === index
+                    ? { width: DOTS.activeWidth, backgroundColor: colors.green[500] }
+                    : { backgroundColor: colors.neutral[200] },
+                ]}
+              />
+            </Pressable>
           ))}
         </View>
       </View>

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppFrame } from '@/components/AppFrame';
 import { Button } from '@/components/Button';
+import { useAppFrame } from '@/hooks/useAppFrame';
 import { colors, fontFamily, layout, radius, shadow, spacing, typography } from '@/theme';
 
 import { formatDuration, parseBold } from './format';
@@ -186,6 +187,8 @@ export function HintCard({ text, loading, onClose }: { text: string | null; load
 // End confirm modal (REQ-38)
 // ---------------------------------------------------------------------------
 
+const MODAL_MAX_WIDTH = 360;
+
 export function EndConfirmModal({
   visible,
   studentName,
@@ -201,12 +204,16 @@ export function EndConfirmModal({
   onContinue: () => void;
   onEnd: () => void;
 }) {
+  // The card's width comes from the app area itself, not from the modal's parent: on the mobile web view the
+  // parent could be laid out wider/taller than the screen, which pushed the card down and cut it off.
+  const { width: areaWidth } = useAppFrame();
+  const cardWidth = Math.min(areaWidth - spacing[32] * 2, MODAL_MAX_WIDTH);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onContinue} statusBarTranslucent>
       <AppFrame modal>
         <BlurView intensity={30} tint="light" style={StyleSheet.absoluteFill} />
         <View style={styles.modalWrap}>
-          <View style={styles.modal} accessibilityViewIsModal>
+          <View style={[styles.modal, { width: cardWidth }]} accessibilityViewIsModal>
             <Text style={styles.modalTitle}>수업을 끝낼까요?</Text>
             <Text style={styles.modalDesc}>
               {remaining > 0
@@ -302,7 +309,16 @@ const styles = StyleSheet.create({
   },
   hintBody: { ...typography.body1, fontSize: 15, lineHeight: 25, color: colors.text.primary },
 
-  modalWrap: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing[32], backgroundColor: 'rgba(27, 38, 32, 0.15)' },
+  modalWrap: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(27, 38, 32, 0.15)',
+  },
   modal: {
     backgroundColor: colors.bg.surface,
     borderRadius: radius['2xl'],
@@ -313,6 +329,6 @@ const styles = StyleSheet.create({
     ...shadow.e2,
   },
   modalTitle: { ...typography.title1, color: colors.text.primary },
-  modalDesc: { ...typography.body2, color: colors.text.secondary, marginTop: spacing[8], textAlign: 'center' },
+  modalDesc: { ...typography.body2, color: colors.text.secondary, marginTop: spacing[8], textAlign: 'center', alignSelf: 'stretch' },
   modalRow: { flexDirection: 'row', gap: spacing[8], marginTop: spacing[24], alignSelf: 'stretch' },
 });

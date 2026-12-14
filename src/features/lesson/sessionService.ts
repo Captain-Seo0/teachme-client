@@ -125,23 +125,41 @@ export type TurnResponse = { transcript: string; event: SessionEvent; ignored?: 
 const AUDIO_BUCKET = 'lesson-audio';
 
 /**
+ * File type of a recording. On the web the uri is `blob:https://host/<id>` (no extension), so the blob's own
+ * type comes first; the uri extension is used only when it is a real audio extension (native file:// uris).
+ */
+function audioFormat(blobType: string, uri: string): { ext: string; mime: string } {
+  const type = blobType.split(';')[0].trim().toLowerCase();
+  if (type.includes('webm')) return { ext: 'webm', mime: 'audio/webm' };
+  if (type.includes('ogg')) return { ext: 'webm', mime: 'audio/webm' };
+  if (type.includes('wav')) return { ext: 'wav', mime: 'audio/wav' };
+  if (type.includes('mpeg')) return { ext: 'mp3', mime: 'audio/mpeg' };
+  if (type.includes('mp4') || type.includes('m4a') || type.includes('aac')) return { ext: 'm4a', mime: 'audio/m4a' };
+  const last = uri.split('?')[0].split('#')[0].split('/').pop() ?? '';
+  const uriExt = last.includes('.') ? (last.split('.').pop() ?? '').toLowerCase() : '';
+  if (uriExt === 'webm') return { ext: 'webm', mime: 'audio/webm' };
+  if (uriExt === 'wav') return { ext: 'wav', mime: 'audio/wav' };
+  if (uriExt === 'mp3') return { ext: 'mp3', mime: 'audio/mpeg' };
+  return { ext: 'm4a', mime: 'audio/m4a' };
+}
+
+/**
  * Sends one recorded explanation chunk. The server transcribes it and returns the AI student's reaction.
  * The recording goes straight to Storage first and `sessions/turn` gets only its path: a multipart audio body
  * sent to the Edge Function was sometimes blocked by the gateway firewall (403 with no CORS header).
  */
 export async function sendTurn(lessonId: string, chunk: SpeechChunk): Promise<TurnResponse> {
-  const ext = chunk.uri.split('?')[0].split('.').pop()?.toLowerCase() || 'm4a';
-  const mime = ext === 'webm' ? 'audio/webm' : 'audio/m4a';
-
-  const [{ data: sessionData }, audio] = await Promise.all([
+  const [{ data: sessionData }, recorded] = await Promise.all([
     supabase.auth.getSession(),
     fetch(chunk.uri)
-      .then((r) => r.arrayBuffer())
+      .then((r) => r.blob())
       .catch(() => null),
   ]);
-  if (!audio) throw new SessionServiceError('녹음 파일을 읽지 못했어요.', 'audio_read_failed');
+  if (!recorded) throw new SessionServiceError('녹음 파일을 읽지 못했어요.', 'audio_read_failed');
   const userId = sessionData.session?.user.id;
   if (!userId) throw new SessionServiceError('다시 로그인해 주세요.', 'unauthorized');
+  const { ext, mime } = audioFormat(recorded.type, chunk.uri);
+  const audio = await recorded.arrayBuffer();
 
   // Same path the server used before: {user_id}/{lesson_id}/{start_sec}.{ext} (upsert: a retry overwrites it).
   const audioPath = `${userId}/${lessonId}/${String(chunk.startSec).padStart(5, '0')}.${ext}`;
