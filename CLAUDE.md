@@ -85,6 +85,7 @@ React Native + Expo(expo-router, TypeScript) 클라이언트. 백엔드는 Supab
 - `typography`: displayLg/Md, heading1~3, title1~2, subtitle, body1~2, caption, micro. 굵기는 `fontFamily`에 포함되므로 `fontWeight`를 쓰지 않는다.
 - `spacing`(4·8·12·16·20·24·32·40, 키=px), `layout`(screenMargin 20, cardGap 12, ctaHeight 56), `radius`(xs~3xl, full), `shadow`(none/e1/e2/brand).
 - 폰트 로딩: `src/theme/fonts.ts`의 `fontAssets`를 `useAppFonts`(`src/hooks/`)가 로드하고, `app/_layout.tsx`에서 로딩이 끝날 때까지 스플래시를 유지한다.
+- 폰트 파일은 Vercel이 node_modules를 배포하지 않으므로 `assets/fonts`에 둔다(`@expo-google-fonts` 패키지에서 직접 import하지 않는다).
 
 **공통 컴포넌트 (`src/components/`)**: `Button`(variant primary/secondary/outline/text, size L/M, disabled·loading·fullWidth·leftIcon·rightIcon), `TextInput`(label, helperText, helperTone, clearable, error, disabled), `Checkbox`(약관 동의용). 그 외는 각 기능 브랜치에서 필요할 때 추가한다.
 
