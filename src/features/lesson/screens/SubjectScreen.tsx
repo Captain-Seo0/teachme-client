@@ -26,7 +26,6 @@ export function SubjectScreen() {
   const [subjectsError, setSubjectsError] = useState<string>();
   const [pickMessage, setPickMessage] = useState<string>();
   const [picking, setPicking] = useState(false);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const loadSubjects = useCallback(async () => {
     setSubjectsError(undefined);
@@ -85,6 +84,7 @@ export function SubjectScreen() {
       title="과목 선택하기"
       step={1}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+      footerNote={<Text style={styles.hint}>* AI 학생이 첨부한 교재를 기반으로 질문합니다.</Text>}
       cta={{ label: '선택 확정', disabled: !canConfirm, onPress: () => router.push('/lesson/student') }}
     >
       <View style={styles.body}>
@@ -98,7 +98,6 @@ export function SubjectScreen() {
             value={subjectName}
             custom={subjectCustom}
             onChange={setSubject}
-            onOpenChange={setDropdownOpen}
           />
 
           <View style={styles.upload}>
@@ -134,9 +133,6 @@ export function SubjectScreen() {
             ))}
           </View>
         </View>
-
-        {/* Hidden while the dropdown menu is open so it cannot show through the menu. */}
-        {dropdownOpen ? null : <Text style={styles.hint}>* AI 학생이 첨부한 교재를 기반으로 질문합니다.</Text>}
       </View>
     </LessonLayout>
   );
@@ -144,9 +140,7 @@ export function SubjectScreen() {
 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: layout.screenMargin, paddingTop: spacing[40], gap: spacing[24] },
-  // zIndex only orders siblings, so the dropdown's own zIndex cannot lift it above `hint` (a sibling of this
-  // view). Raising the whole form puts the menu above the footnote.
-  form: { gap: spacing[40], zIndex: 10, elevation: 10 },
+  form: { gap: spacing[40] },
   upload: { gap: spacing[16] },
   uploadTitle: {
     fontFamily: fontFamily.display,
@@ -166,5 +160,5 @@ const styles = StyleSheet.create({
   dropzoneFull: { opacity: 0.6 },
   dropzoneText: { ...typography.caption, color: '#798B80', textAlign: 'center' },
   pickMessage: { ...typography.caption, color: colors.semantic.error },
-  hint: { ...typography.caption, color: colors.text.tertiary, textAlign: 'center', zIndex: 0 },
+  hint: { ...typography.caption, color: colors.text.tertiary, textAlign: 'center' },
 });
