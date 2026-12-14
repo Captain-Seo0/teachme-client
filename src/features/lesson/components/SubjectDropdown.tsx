@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput as RNTextInput, View } from 'react-native';
 
 import { colors, fontFamily, radius, shadow, spacing, typography } from '@/theme';
@@ -28,11 +28,17 @@ type Props = {
   custom: boolean;
   onChange: (name: string, custom: boolean) => void;
   disabled?: boolean;
+  /** Reports whether the menu is open, so the screen can hide content the menu would overlap. */
+  onOpenChange?: (open: boolean) => void;
 };
 
-export function SubjectDropdown({ subjects, loadError, onRetry, value, custom, onChange, disabled }: Props) {
+export function SubjectDropdown({ subjects, loadError, onRetry, value, custom, onChange, disabled, onOpenChange }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    onOpenChange?.(open);
+  }, [open, onOpenChange]);
 
   const filtered = useMemo(() => {
     if (!subjects) return [];

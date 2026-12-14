@@ -26,6 +26,7 @@ export function SubjectScreen() {
   const [subjectsError, setSubjectsError] = useState<string>();
   const [pickMessage, setPickMessage] = useState<string>();
   const [picking, setPicking] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const loadSubjects = useCallback(async () => {
     setSubjectsError(undefined);
@@ -97,6 +98,7 @@ export function SubjectScreen() {
             value={subjectName}
             custom={subjectCustom}
             onChange={setSubject}
+            onOpenChange={setDropdownOpen}
           />
 
           <View style={styles.upload}>
@@ -133,7 +135,8 @@ export function SubjectScreen() {
           </View>
         </View>
 
-        <Text style={styles.hint}>* AI 학생이 첨부한 교재를 기반으로 질문합니다.</Text>
+        {/* Hidden while the dropdown menu is open so it cannot show through the menu. */}
+        {dropdownOpen ? null : <Text style={styles.hint}>* AI 학생이 첨부한 교재를 기반으로 질문합니다.</Text>}
       </View>
     </LessonLayout>
   );
