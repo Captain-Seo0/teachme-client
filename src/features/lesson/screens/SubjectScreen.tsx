@@ -84,6 +84,7 @@ export function SubjectScreen() {
       title="과목 선택하기"
       step={1}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+      footerNote={<Text style={styles.hint}>* AI 학생이 첨부한 교재를 기반으로 질문합니다.</Text>}
       cta={{ label: '선택 확정', disabled: !canConfirm, onPress: () => router.push('/lesson/student') }}
     >
       <View style={styles.body}>
@@ -132,8 +133,6 @@ export function SubjectScreen() {
             ))}
           </View>
         </View>
-
-        <Text style={styles.hint}>* AI 학생이 첨부한 교재를 기반으로 질문합니다.</Text>
       </View>
     </LessonLayout>
   );
