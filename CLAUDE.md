@@ -55,7 +55,7 @@ React Native + Expo(expo-router, TypeScript) 클라이언트. 백엔드는 Supab
   - live: `sessions/start`(재진입 안전)로 받은 `started_at` 기준 시계. 마이크가 켜져 있으면 `useSpeechChunker`(expo-audio, metering)가 말이 멈출 때마다 녹음 조각을 잘라 `sessions/turn`으로 순서대로 보낸다. 응답 3초 넘으면 말풍선 "생각 중". 메모는 패널을 닫을 때 `lesson_memos`에 저장, 종료 시 `sessions/end`에도 같이 보낸다. 안드로이드 뒤로가기·iOS 스와이프는 종료 확인으로 막는다.
   - end: `sessions/report`를 2초마다 조회, `done`이면 report로 이동. `failed`면 다시 시도(`sessions/end` 재호출).
   - report: 질문 칸을 누르면 그때 내 설명. "하이라이트 숏폼 만들기"는 숏폼 화면이 생길 때까지 `showComingSoon`.
-  - 교실 일러스트는 홈과 같은 치수(`live/ClassroomStage.tsx`의 `STAGE`)와 `ILLUSTRATIONS`를 쓴다. 녹음 감도(`VOICE_DB`, `SILENCE_MS`)는 실기기 리허설 때 조정한다.
+  - 교실 일러스트는 홈과 같은 치수(`live/ClassroomStage.tsx`의 `STAGE`)와 `ILLUSTRATIONS`를 쓴다. 녹음 감도: 음성 기준은 최근 약 6초 소음(하위 20%)+`VOICE_MARGIN_DB`로 적응하며 `VOICE_DB`(하한)~`VOICE_DB_MAX`로 제한되고(개발 빌드 `[voice]` 로그), 마지막 진짜 transcript 후 limit×2가 지나면 말하는 중 대기(`SPEAKING_GRACE_MS`)를 무시한다. `SILENCE_MS` 등은 실기기 리허설 때 조정한다.
 - 과목 목록은 `subjectService.fetchSubjects`가 한 번 조회해 메모리에 두고 검색은 클라이언트에서 한다. AI 학생 카드 문구·난이도(고정값)는 `lesson/constants.ts`의 `STUDENT_CARD`, 캐러셀 순서는 `STUDENT_ORDER`(답답이 → 똑똑이 → 깐족이 → 초롱이).
 
 ## 인증·온보딩 흐름
