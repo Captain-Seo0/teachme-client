@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Image, type LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
@@ -23,6 +24,7 @@ const DESK = { width: 257, height: 140, top: 288 };
 const STAGE_HEIGHT = DESK.top + DESK.height;
 const FLOOR_TOP = 344;
 const CTA_GAP = 4;
+const FIGMA_HEIGHT = 812;
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -30,12 +32,25 @@ export default function HomeScreen() {
   const { profile } = useAuth();
   const student = profile?.matched_student;
 
-  const stageTop = insets.top + HEADER_TOP_GAP + ICON_SIZE + BOARD_TOP_GAP;
+  const [rootHeight, setRootHeight] = useState(0);
+
+  const bottomPadding = tabBarClearance(insets.bottom) + spacing[16];
+  // Stage top and total content height at the Figma gaps (no extra wall space).
+  const baseStageTop = insets.top + HEADER_TOP_GAP + ICON_SIZE + BOARD_TOP_GAP;
+  const baseContentHeight = baseStageTop + STAGE_HEIGHT + CTA_GAP + layout.ctaHeight + bottomPadding;
+  // On screens taller than Figma, keep the floor below the button at what it is on a 812pt screen and give
+  // the surplus to the wall between the header and the chalkboard. 0 when the screen is 812 or shorter.
+  const extraWall = Math.max(0, rootHeight - Math.max(baseContentHeight, FIGMA_HEIGHT));
+  const stageTop = baseStageTop + extraWall;
+
+  function onRootLayout(e: LayoutChangeEvent) {
+    setRootHeight(e.nativeEvent.layout.height);
+  }
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} onLayout={onRootLayout}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: tabBarClearance(insets.bottom) + spacing[16] }]}
+        contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
         showsVerticalScrollIndicator={false}
       >
         <Image
@@ -65,7 +80,7 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        <View style={[styles.stage, { marginTop: BOARD_TOP_GAP }]}>
+        <View style={[styles.stage, { marginTop: BOARD_TOP_GAP + extraWall }]}>
           <View style={styles.board}>
             <ExamBoard />
           </View>
