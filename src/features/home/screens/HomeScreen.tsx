@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { ILLUSTRATIONS } from '@/features/onboarding/constants';
+import { useAppFrame } from '@/hooks/useAppFrame';
 import { colors, layout, spacing } from '@/theme';
 
 import { ExamBoard } from '../components/ExamBoard';
@@ -32,7 +33,9 @@ export default function HomeScreen() {
   const { profile } = useAuth();
   const student = profile?.matched_student;
 
-  const [rootHeight, setRootHeight] = useState(0);
+  const frame = useAppFrame();
+  // Starts from the frame height so the first paint is already laid out; onLayout then replaces it.
+  const [rootHeight, setRootHeight] = useState(frame.height);
 
   const bottomPadding = tabBarClearance(insets.bottom) + spacing[16];
   // Stage top and total content height at the Figma gaps (no extra wall space).
